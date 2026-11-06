@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from io import BytesIO
 import logging
 import os
-from typing import Iterator, Optional, Tuple
+import posixpath
+from typing import BinaryIO, Iterator, Optional, Tuple
 from wsgiref.util import FileWrapper
 
 from ibm_botocore.exceptions import ClientError
@@ -424,6 +425,34 @@ class FileStorageFleets:
                 e,
             )
             raise
+
+    @property
+    def _upload_tar_key(self) -> str:
+        """Where a client PUTs the tar of an upload: next to the data folder, so no job mounts it."""
+        return f"{posixpath.dirname(self._public_folder_key)}/upload/function.tar"
+
+    def presigned_upload_tar_put_url(self, size: int, expiry: int) -> str:
+        """A PUT URL for the tar of an upload, signed for exactly ``size`` bytes."""
+        return get_cos_client(self._project).get_presigned_put_url(
+            bucket_name=self._user_bucket, key=self._upload_tar_key, size=size, expiry=expiry
+        )
+
+    def uploaded_tar_size(self) -> Optional[int]:
+        """The size of the tar a client PUT, or None when there is none."""
+        objects = get_cos_client(self._project).list_with_metadata(
+            bucket_name=self._user_bucket, prefix=self._upload_tar_key
+        )
+        return next((obj["size"] for obj in objects if obj["key"] == self._upload_tar_key), None)
+
+    def download_uploaded_tar(self, fileobj: BinaryIO) -> None:
+        """Write the tar a client PUT into ``fileobj``."""
+        get_cos_client(self._project).download_fileobj(
+            bucket_name=self._user_bucket, key=self._upload_tar_key, fileobj=fileobj
+        )
+
+    def remove_uploaded_tar(self) -> None:
+        """Delete the tar a client PUT, once the gateway has its own copy."""
+        get_cos_client(self._project).delete_object(bucket_name=self._user_bucket, key=self._upload_tar_key, wait=False)
 
     def upload_private_file(self, file: File) -> str:
         """

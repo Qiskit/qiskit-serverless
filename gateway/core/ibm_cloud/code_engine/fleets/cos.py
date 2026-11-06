@@ -169,6 +169,18 @@ class JobCOS:
 
         self._cos.upload_fileobj(fileobj=fileobj, bucket=bucket_name, key=key)
 
+    def download_fileobj(self, *, bucket_name: str, key: str, fileobj: object) -> None:
+        """Download an object into a writable binary file-like object.
+
+        Raises:
+            ValueError: If bucket_name or key is missing.
+        """
+        if not bucket_name:
+            raise ValueError("bucket_name is required.")
+        if not key:
+            raise ValueError("key is required.")
+        self._cos.download_fileobj(bucket=bucket_name, key=key, fileobj=fileobj)
+
     def get_object_bytes(self, *, bucket_name: str, key: str) -> bytes:
         """Retrieve an object fully into memory.
 
@@ -261,3 +273,15 @@ class JobCOS:
         if not key:
             raise ValueError("key is required.")
         return self._cos.generate_presigned_url(bucket=bucket_name, key=key, expiry=expiry)
+
+    def get_presigned_put_url(self, *, bucket_name: str, key: str, size: int, expiry: int) -> str:
+        """Generate a presigned PUT URL for an object of exactly ``size`` bytes.
+
+        Raises:
+            ValueError: If bucket_name or key is missing.
+        """
+        if not bucket_name:
+            raise ValueError("bucket_name is required.")
+        if not key:
+            raise ValueError("key is required.")
+        return self._cos.generate_presigned_put_url(bucket=bucket_name, key=key, size=size, expiry=expiry)

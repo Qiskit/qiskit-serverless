@@ -20,6 +20,7 @@ from rest_framework.serializers import ValidationError
 from api.domain.arguments_schema import MAX_SCHEMA_LENGTH, UnsupportedSchemaError, check_uploaded_schema_in_isolation
 from api.domain.exceptions.invalid_function_sizes_error import InvalidFunctionSizesError
 from api.domain.function_sizes import normalize_function_size, parse_function_sizes
+from api.use_cases.programs.presigned_upload import FinishUploadUseCase, StartUploadUseCase
 from api.use_cases.programs.upload import UploadFunctionUseCase
 from api.use_cases.programs.upload_input import UploadFunctionInput
 from api.utils import sanitize_name
@@ -296,4 +297,104 @@ def upload_program(request: Request) -> Response:
 
     function = UploadFunctionUseCase().execute(user, accessible_functions, data)
     logger.info("[programs-upload] user_id=%s program=%s | Function uploaded ok", user.id, function.title)
+    return Response(ProgramSerializer(function).data)
+
+
+class StartUploadInputSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """Request body of /programs/upload/start: the custom function and the size of its tar."""
+
+    title = serializers.CharField(max_length=255)
+    size = serializers.IntegerField(min_value=1)
+
+    class Meta:
+        ref_name = "ProgramsUploadStartInput"
+
+    def validate_title(self, value):
+        """Sanitize the title, and refuse a provider one."""
+        return _custom_title(value)
+
+
+class StartUploadOutputSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """Response of /programs/upload/start: the URL to PUT the tar to."""
+
+    url = serializers.CharField()
+
+    class Meta:
+        ref_name = "ProgramsUploadStartOutput"
+
+
+class FinishUploadSerializer(ProgramSerializer):
+    """Request body of /programs/upload/finish: the /programs/upload fields without the file, and the tar size."""
+
+    entrypoint = serializers.CharField()
+    size = serializers.IntegerField(min_value=1, write_only=True)
+
+    class Meta(ProgramSerializer.Meta):
+        fields = [f for f in ProgramSerializer.Meta.fields if f not in ("artifact", "image", "provider", "runner")]
+        fields += ["size"]
+        ref_name = "ProgramsUploadFinish"
+
+    def validate_title(self, value):
+        """Sanitize the title, and refuse a provider one."""
+        return _custom_title(value)
+
+
+def _custom_title(title: str) -> str:
+    if "/" in title:
+        raise ValidationError("Only custom functions upload this way, a provider function ships its code in its image.")
+    return sanitize_name(title)
+
+
+@swagger_auto_schema(
+    method="post",
+    operation_description="Start uploading a custom Fleets function: a URL to PUT its tar to, straight to COS",
+    request_body=StartUploadInputSerializer,
+    responses={status.HTTP_200_OK: StartUploadOutputSerializer},
+)
+@endpoint("programs/upload/start", method="POST", name="programs-upload-start")
+@permission_classes([permissions.IsAuthenticated])
+@endpoint_handle_exceptions
+def start_upload(request: Request) -> Response:
+    """Give the client a presigned PUT URL for the tar of the function."""
+    user = cast(AbstractUser, request.user)
+    accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
+
+    serializer = StartUploadInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    title = serializer.validated_data["title"]
+    logger.info(
+        "[programs-upload-start] user_id=%s title=%s accessible_functions=%s", user.id, title, accessible_functions
+    )
+
+    url = StartUploadUseCase().execute(user, accessible_functions, title=title, size=serializer.validated_data["size"])
+    logger.info("[programs-upload-start] user_id=%s title=%s | Upload started ok", user.id, title)
+    return Response({"url": url})
+
+
+@swagger_auto_schema(
+    method="post",
+    operation_description="Finish uploading a custom Fleets function, after its tar was PUT to the URL of start",
+    request_body=FinishUploadSerializer,
+    responses={status.HTTP_200_OK: ProgramSerializer},
+)
+@endpoint("programs/upload/finish", method="POST", name="programs-upload-finish")
+@permission_classes([permissions.IsAuthenticated])
+@endpoint_handle_exceptions
+def finish_upload(request: Request) -> Response:
+    """Save the function whose tar the client PUT to COS."""
+    user = cast(AbstractUser, request.user)
+    accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
+
+    serializer = FinishUploadSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = UploadFunctionInput.from_validated_data(serializer.validated_data)
+    logger.info(
+        "[programs-upload-finish] user_id=%s title=%s accessible_functions=%s",
+        user.id,
+        data.title,
+        accessible_functions,
+    )
+
+    function = FinishUploadUseCase().execute(user, accessible_functions, data, serializer.validated_data["size"])
+    logger.info("[programs-upload-finish] user_id=%s program=%s | Function uploaded ok", user.id, function.title)
     return Response(ProgramSerializer(function).data)
