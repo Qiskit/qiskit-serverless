@@ -115,6 +115,16 @@ application:
   # on: see createExternalSecret there.
   functionsOperatorApiKey:
     enabled: false
+  # IBM Cloud App Configuration client. Reads secrets.appConfig, declared in
+  # the parent chart's values.yaml (gateway.secrets), which must exist before
+  # this is turned on: see createExternalSecret there. environmentId can
+  # differ per deployment.
+  appConfig:
+    enabled: false
+    region: ""
+    instanceGuid: ""
+    collectionId: ""
+    environmentId: ""
 
 tracing:
   enabled: false
@@ -174,6 +184,11 @@ secrets:
     secretRef: ""
     secretStoreName: qiskit-serverless
   ibmCloudFidApiKey:
+    name: ""
+    secretRef: ""
+    secretStoreName: qiskit-serverless
+  appConfig:
+    createExternalSecret: false
     name: ""
     secretRef: ""
     secretStoreName: qiskit-serverless

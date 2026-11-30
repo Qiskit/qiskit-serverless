@@ -314,6 +314,23 @@ spec:
                   name: {{ .Values.secrets.functionsOperatorApiKey.name }}
                   key: {{ .Values.secrets.functionsOperatorApiKey.key }}
             {{- end }}
+            - name: APP_CONFIG_ENABLED
+              value: {{ .Values.application.appConfig.enabled | default false | quote }}
+            {{- if .Values.application.appConfig.enabled }}
+            - name: APP_CONFIG_REGION
+              value: {{ .Values.application.appConfig.region | quote }}
+            - name: APP_CONFIG_GUID
+              value: {{ .Values.application.appConfig.instanceGuid | quote }}
+            - name: APP_CONFIG_COLLECTION_ID
+              value: {{ .Values.application.appConfig.collectionId | quote }}
+            - name: APP_CONFIG_ENVIRONMENT_ID
+              value: {{ .Values.application.appConfig.environmentId | quote }}
+            - name: APP_CONFIG_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: api_key
+            {{- end }}
             {{- if .Values.ce }}
             - name: FLEETS_GATEWAY_HOST
               value: {{ .Values.ce.fleetsGatewayHost | quote }}
@@ -551,6 +568,23 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.functionsOperatorApiKey.name }}
                   key: {{ .Values.secrets.functionsOperatorApiKey.key }}
+            {{- end }}
+            - name: APP_CONFIG_ENABLED
+              value: {{ .Values.application.appConfig.enabled | default false | quote }}
+            {{- if .Values.application.appConfig.enabled }}
+            - name: APP_CONFIG_REGION
+              value: {{ .Values.application.appConfig.region | quote }}
+            - name: APP_CONFIG_GUID
+              value: {{ .Values.application.appConfig.instanceGuid | quote }}
+            - name: APP_CONFIG_COLLECTION_ID
+              value: {{ .Values.application.appConfig.collectionId | quote }}
+            - name: APP_CONFIG_ENVIRONMENT_ID
+              value: {{ .Values.application.appConfig.environmentId | quote }}
+            - name: APP_CONFIG_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: api_key
             {{- end }}
             {{- if .Values.ce }}
             - name: FLEETS_GATEWAY_HOST
