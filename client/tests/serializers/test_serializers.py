@@ -51,9 +51,7 @@ def test_service_serializer():
 def test_service_deserializer():
     """Test service_deserializer constructs QiskitRuntimeService from account dict."""
     account = {"channel": "ibm_quantum", "token": "secret"}
-    with patch(
-        "qiskit_serverless.serializers.serializers.QiskitRuntimeService"
-    ) as mock_cls:
+    with patch("qiskit_serverless.serializers.serializers.QiskitRuntimeService") as mock_cls:
         result = service_deserializer(account)
 
     mock_cls.assert_called_once_with(channel="ibm_quantum", token="secret")

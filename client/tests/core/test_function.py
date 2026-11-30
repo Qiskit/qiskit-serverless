@@ -21,23 +21,8 @@ from qiskit_serverless.core.function import (
     QiskitFunction,
     RunnableQiskitFunction,
     _decode_arguments_schema,
-    _keyword_only_params,
 )
 from qiskit_serverless.exception import QiskitServerlessException
-
-
-def test_keyword_only_params():
-    """Test _keyword_only_params extracts only keyword-only parameter names."""
-
-    def with_kw_only(pos, *, flag_a=False, flag_b=True, **kwargs):
-        return (pos, flag_a, flag_b, kwargs)
-
-    def without_kw_only(pos, opt=None, **kwargs):
-        return (pos, opt, kwargs)
-
-    assert _keyword_only_params(with_kw_only) == {"flag_a", "flag_b"}
-    assert _keyword_only_params(without_kw_only) == set()
-    assert _keyword_only_params("not_callable") == set()
 
 
 @pytest.mark.parametrize(
@@ -140,9 +125,7 @@ def test_runnable_function_run_flags_and_errors():
             suppress_usage_warning=False,
         ):
             """Record invocation."""
-            self.calls.append(
-                (program, arguments, config, function_size, suppress_usage_warning)
-            )
+            self.calls.append((program, arguments, config, function_size, suppress_usage_warning))
             return "job-1"
 
     client = ClientWithFlags()
