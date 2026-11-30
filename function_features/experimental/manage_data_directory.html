@@ -307,15 +307,49 @@
 <h1>Shared data directory (Experimental)<a class="headerlink" href="#Shared-data-directory-(Experimental)" title="Link to this heading">¶</a></h1>
 <p>In this tutorial we will describe a shared directory <code class="docutils literal notranslate"><span class="pre">data</span></code>. Qiskit Functions can produce and consume files in the <code class="docutils literal notranslate"><span class="pre">data</span></code> directory.</p>
 <p><code class="docutils literal notranslate"><span class="pre">QiskitServerless</span></code> has <code class="docutils literal notranslate"><span class="pre">file_download</span></code>, <code class="docutils literal notranslate"><span class="pre">file_upload</span></code>, <code class="docutils literal notranslate"><span class="pre">file_delete</span></code> and <code class="docutils literal notranslate"><span class="pre">files</span></code> functions that provide file upload, file download, file delete and list files.</p>
+<p>Files are exchanged through the following directories, which are mounted inside your function:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Directory</p></th>
+<th class="head"><p>Scope</p></th>
+<th class="head"><p>Available to</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/function_user_data</span></code></p></td>
+<td><p>function</p></td>
+<td><p>user and provider functions</p></td>
+<td><p>Files uploaded with <code class="docutils literal notranslate"><span class="pre">file_upload</span></code>. Files your function saves here are visible by <code class="docutils literal notranslate"><span class="pre">.files()</span></code> method call.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/job_user_data</span></code></p></td>
+<td><p>job</p></td>
+<td><p>user and provider functions</p></td>
+<td><p>Per-job data: arguments, public logs and results. Managed by the platform, not listed by <code class="docutils literal notranslate"><span class="pre">.files()</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/function_provider_data</span></code></p></td>
+<td><p>function</p></td>
+<td><p>provider functions only</p></td>
+<td><p>Provider-only files, hidden from users. Only the providers of the specific functions can see files under that path.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/job_provider_data</span></code></p></td>
+<td><p>job</p></td>
+<td><p>provider functions only</p></td>
+<td><p>Per-job private provider logs. Managed by the platform.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p>Limitations:</p>
 <ul class="simple">
-<li><p>files should be saved in <code class="docutils literal notranslate"><span class="pre">/data</span></code> directory during your function execution to be visible by <code class="docutils literal notranslate"><span class="pre">.files()</span></code> method call.</p></li>
-<li><p>only <code class="docutils literal notranslate"><span class="pre">/data</span></code> directory is supported, <code class="docutils literal notranslate"><span class="pre">/data/other_folder</span></code> will not be visible.</p></li>
-<li><p>as a provider you have access to <code class="docutils literal notranslate"><span class="pre">/function-data</span></code>, it works in a similar way as the <code class="docutils literal notranslate"><span class="pre">/data</span></code> folder with the distinction that users don’t have access to it. Only the providers of the specific functions can see files under that path.</p></li>
+<li><p>only the top level of <code class="docutils literal notranslate"><span class="pre">/function_user_data</span></code> is listed, <code class="docutils literal notranslate"><span class="pre">/function_user_data/other_folder</span></code> will not be visible.</p></li>
+<li><p>the wrapper script injected by the platform at submit time is not listed by <code class="docutils literal notranslate"><span class="pre">.files()</span></code>.</p></li>
 <li><p>Qiskit Functions created by you and Qiskit Functions created by others don’t share directories.</p></li>
 </ul>
 <blockquote>
-<div><p>⚠ This provider is set up with default credentials to a test cluster intended to run on your machine. For information on setting up infrastructure on your local machine, check out the guide on <a class="reference external" href="https://qiskit.github.io/qiskit-serverless/deployment/local.html">local infrastructure setup</a>.</p>
+<div><p>⚠ The Ray runner has been replaced by the Fleets runner. The <code class="docutils literal notranslate"><span class="pre">/data</span></code> and <code class="docutils literal notranslate"><span class="pre">/function_data</span></code> directories used by the Ray runner are no longer available; use <code class="docutils literal notranslate"><span class="pre">/function_user_data</span></code> and <code class="docutils literal notranslate"><span class="pre">/function_provider_data</span></code> instead.</p>
+<p>⚠ This provider is set up with default credentials to a test cluster intended to run on your machine. For information on setting up infrastructure on your local machine, check out the guide on <a class="reference external" href="https://qiskit.github.io/qiskit-serverless/deployment/local.html">local infrastructure setup</a>.</p>
 </div></blockquote>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
@@ -409,7 +443,7 @@ QiskitFunction(file-producer)
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&#39;{&#34;message&#34;:&#34;/usr/src/app/media/mockuser/uploaded_file.tar&#34;}&#39;
+&#39;{&#34;message&#34;:&#34;uploaded_file.tar&#34;}&#39;
 </pre></div></div>
 </div>
 <p>Produce a file in the <code class="docutils literal notranslate"><span class="pre">data</span></code>directory</p>
