@@ -7,6 +7,7 @@ from django.contrib.auth.models import AbstractUser, Group
 from django.db import transaction
 
 from api.access_policies.jobs import JobAccessPolicies
+from api.access_policies.programs import ProgramAccessPolicies
 from api.domain.exceptions.active_job_limit_exceeded_exception import ActiveJobLimitExceeded
 from api.domain.exceptions.custom_function_not_entitled_exception import CustomFunctionNotEntitledException
 from api.domain.exceptions.function_configuration_exception import FunctionConfigurationException
@@ -33,11 +34,12 @@ from core.models import (
     JobEvent,
     Program as Function,
     WorkloadMirror,
-    PLATFORM_PERMISSION_RUN,
     RUN_PROGRAM_PERMISSION,
 )
+from core.ibm_cloud.code_engine.fleets.utils import build_fleets_storage_paths
 from core.services.job_transitions import JobTransitionService
 from core.services.storage import get_arguments_storage
+from core.services.storage.job_storage_paths import save_storage_paths
 from core.utils import encrypt_env_vars
 
 logger = logging.getLogger("api.api.use_cases.programs.run")
@@ -142,16 +144,11 @@ class RunFunctionUseCase:
 
         Raises FunctionNotFoundException or FunctionDisabledException as appropriate.
         """
-        function = None
         if data.provider_name:
-            function = Function.objects.get_function_by_permission(
-                user=user,
-                function_title=data.title,
-                provider_name=data.provider_name,
-                accessible_functions=accessible_functions,
-                permission=PLATFORM_PERMISSION_RUN,
-                legacy_permission_name=RUN_PROGRAM_PERMISSION,
-            )
+            # Load first, then check: a missing function and a forbidden one both end in the same 404.
+            function = Function.objects.get_function(data.title, data.provider_name)
+            if function is not None and not ProgramAccessPolicies.can_run(user, function, accessible_functions):
+                function = None
         else:
             # Split the entitlement gate from the existence lookup so the two causes do
             # not collapse into one misleading "doesn't exist": a user in their own
@@ -193,7 +190,8 @@ class RunFunctionUseCase:
 
         business_model = None
         if data.provider_name and not accessible_functions.use_legacy_authorization:
-            business_model = accessible_functions.get_function(data.provider_name, data.title).business_model
+            # can_run approved this function, so its entry exists. Read it by the stored names, not the request's.
+            business_model = accessible_functions.get_function(function.provider.name, function.title).business_model
 
         if business_model is None:
             trial = _is_trial(function, user)
@@ -220,6 +218,7 @@ class RunFunctionUseCase:
             subscription_id=data.subscription_id,
             ce_project_name=function.code_engine_project.project_name if function.code_engine_project else None,
             ce_region=function.code_engine_project.region if function.code_engine_project else None,
+            ce_project_id=function.code_engine_project.project_id if function.code_engine_project else None,
         )
 
         env = encrypt_env_vars(
@@ -239,7 +238,20 @@ class RunFunctionUseCase:
             env.update(json.loads(function.env_vars))
         job.env_vars = json.dumps(env)
 
-        arguments_storage = get_arguments_storage(job)
+        # A Fleets job's paths are built once, here: the arguments go to that key, the row saved with the job keeps
+        # it, and the container reads it at submit, however long the job waits in the queue.
+        storage_paths = None
+        if job.runner == Function.FLEETS:
+            try:
+                storage_paths = build_fleets_storage_paths(job, function.code_engine_project)
+            except ValueError as error:
+                # The project lacks a bucket or a data store this job needs: nothing is uploaded or saved yet. The
+                # project and the missing setting are internal, so only the log names them.
+                logger.warning("user_id=%s program=%s | %s", user.id, function.title, error)
+                raise FunctionConfigurationException(
+                    "This function is not configured to run. Contact administrator."
+                ) from error
+        arguments_storage = get_arguments_storage(job, storage_paths)
         arguments_storage.save(data.arguments)
 
         mirror_error: EngineUnavailableException | None = None
@@ -248,6 +260,8 @@ class RunFunctionUseCase:
                 if data.config_data:
                     job.config = JobConfig.objects.create(**data.config_data)
                 job.save()
+                if job.runner == Function.FLEETS:
+                    save_storage_paths(job, storage_paths)
                 JobEvent.objects.add_status_event(
                     job_id=job.id,
                     origin=JobEventOrigin.API,
