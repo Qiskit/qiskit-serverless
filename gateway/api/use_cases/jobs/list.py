@@ -5,6 +5,7 @@ from typing import List
 from django.contrib.auth.models import AbstractUser
 
 from api.domain.exceptions.function_not_found_exception import FunctionNotFoundException
+from core.enums.type_filter import TypeFilter
 from core.model_managers.jobs import JobFilters
 from core.models import Job, Program as Function
 
@@ -25,6 +26,8 @@ class JobsListUseCase:
                 function = Function.objects.get_function(filters.function, filters.provider)
             else:
                 function = Function.objects.get_user_function(user, filters.function)
+                # The title alone also matches a provider function with the same title, so keep only custom jobs.
+                filters.filter = TypeFilter.SERVERLESS
 
             if not function:
                 raise FunctionNotFoundException(function=filters.function)

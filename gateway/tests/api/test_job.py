@@ -154,6 +154,21 @@ class TestJobApi:
         jobs_response = self.client.get(reverse("v1:jobs-list"), {"function": "Docker-Image-Program"}, format="json")
         assert jobs_response.status_code == status.HTTP_404_NOT_FOUND
 
+    def test_job_list_filter_function_without_provider_ignores_provider_function_with_same_title(self):
+        """A custom function and a provider function can share a title, and without provider only the custom jobs list."""
+        user = self._authorize("same_title_user")
+        provider = Provider.objects.create(name="same_title_provider")
+        for function_provider in (None, provider):
+            program = Program.objects.create(
+                title="same-title", author=user, provider=function_provider, runner=Program.RAY
+            )
+            Job.objects.create(author=user, program=program, runner=Program.RAY)
+
+        jobs_response = self.client.get(reverse("v1:jobs-list"), {"function": "same-title"}, format="json")
+        assert jobs_response.status_code == status.HTTP_200_OK
+        assert jobs_response.data.get("count") == 1
+        assert jobs_response.data.get("results")[0]["program"]["provider"] is None
+
     def test_job_list_filter_pagination(self):
         """Tests job list pagination."""
         self._authorize("test_user")
