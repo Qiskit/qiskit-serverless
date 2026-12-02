@@ -1,14 +1,14 @@
-coverage>=7.16.2
+coverage>=7.17.5
 pylint>=4.1.4
-nbqa>=1.9.1
+nbqa>=1.10.0
 treon>=0.1.4
 pytest>=9.2.0
-pytest-randomly>=5.0.0
+pytest-randomly>=5.1.0
 mypy>=2.4.1
 mypy-extensions>=1.2.0
 jupyter-sphinx>=0.5.3
 nbsphinx>=0.9.8
-sphinx-autodoc-typehints>=3.0.1
+sphinx-autodoc-typehints>=3.6.1
 reno>=4.1.0
 # Black's formatting rules can change between major versions, so we use
 # the ~= specifier for it.
@@ -16,6 +16,6 @@ black[jupyter]~=26.10
 requests-mock>=1.12.1
 # new versions of testcontainers don't support docker compose
 testcontainers>=4.15.0
-tox>=4.65.0
-pre-commit>=4.6.2
+tox>=4.67.17
+pre-commit>=4.7.0
 setuptools>=84.2.1
