@@ -115,14 +115,12 @@ application:
   # on: see createExternalSecret there.
   functionsOperatorApiKey:
     enabled: false
-  # IBM Cloud App Configuration client. Reads secrets.appConfig, declared in
-  # the parent chart's values.yaml (gateway.secrets), which must exist before
-  # this is turned on: see createExternalSecret there. environmentId can
-  # differ per deployment.
+  # IBM Cloud App Configuration client. The API key, instance GUID and region
+  # come from secrets.appConfig, declared in the parent chart's values.yaml
+  # (gateway.secrets), which must exist before this is turned on: see
+  # createExternalSecret there. environmentId can differ per deployment.
   appConfig:
     enabled: false
-    region: ""
-    instanceGuid: ""
     collectionId: ""
     environmentId: ""
 

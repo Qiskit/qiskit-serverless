@@ -318,9 +318,15 @@ spec:
               value: {{ .Values.application.appConfig.enabled | default false | quote }}
             {{- if .Values.application.appConfig.enabled }}
             - name: APP_CONFIG_REGION
-              value: {{ .Values.application.appConfig.region | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: region
             - name: APP_CONFIG_GUID
-              value: {{ .Values.application.appConfig.instanceGuid | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: guid
             - name: APP_CONFIG_COLLECTION_ID
               value: {{ .Values.application.appConfig.collectionId | quote }}
             - name: APP_CONFIG_ENVIRONMENT_ID
@@ -573,9 +579,15 @@ spec:
               value: {{ .Values.application.appConfig.enabled | default false | quote }}
             {{- if .Values.application.appConfig.enabled }}
             - name: APP_CONFIG_REGION
-              value: {{ .Values.application.appConfig.region | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: region
             - name: APP_CONFIG_GUID
-              value: {{ .Values.application.appConfig.instanceGuid | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.appConfig.name }}
+                  key: guid
             - name: APP_CONFIG_COLLECTION_ID
               value: {{ .Values.application.appConfig.collectionId | quote }}
             - name: APP_CONFIG_ENVIRONMENT_ID
