@@ -1,0 +1,14 @@
+{% load i18n admin_facets %}
+<details data-filter-title="{{ title }}" open>
+  <summary>
+    {% blocktranslate with filter_title=title %} By {{ filter_title }} {% endblocktranslate %}
+  </summary>
+  <ul>
+  {% for choice in choices %}
+    {% with facet=choice.display|split_facet %}
+    <li class="{% if choice.selected %}selected{% endif %}{% if facet.1 == 0 %} qs-facet-zero{% endif %}">
+    <a href="{{ choice.query_string|iriencode }}">{% if facet.1 is None %}{{ choice.display }}{% else %}<span class="qs-facet-label">{{ facet.0 }}</span><span class="qs-facet-count">{{ facet.1 }}</span>{% endif %}</a></li>
+    {% endwith %}
+  {% endfor %}
+  </ul>
+</details>

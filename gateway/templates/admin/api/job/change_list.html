@@ -1,0 +1,31 @@
+{% extends "admin/change_list.html" %}
+{% load i18n static job_date_range %}
+
+{# The default search form, with the "Active between" dates next to the text box so a single Search applies both #}
+{% block search %}
+{% date_range_values cl as dates %}
+<div id="toolbar"><form id="changelist-search" method="get" role="search">
+<div class="qs-search-row">
+<label for="searchbar"><img src="{% static 'admin/img/search.svg' %}" alt="Search"></label>
+<input type="text" size="40" name="q" value="{{ cl.query }}" id="searchbar">
+<div class="qs-date-field" data-empty-label="{% translate 'No start limit' %}">
+  <span class="qs-date-caption">{% translate "Start" %}</span>
+  <button type="button" class="qs-date-btn"></button>
+  <input type="hidden" name="active_from" value="{{ dates.start }}">
+</div>
+<div class="qs-date-field" data-end="1" data-empty-label="{% translate 'No end limit' %}">
+  <span class="qs-date-caption">{% translate "End" %}</span>
+  <button type="button" class="qs-date-btn"></button>
+  <input type="hidden" name="active_to" value="{{ dates.end }}">
+</div>
+<input type="submit" value="{% translate 'Search' %}">
+{% if cl.result_count != cl.full_result_count %}
+    <span class="small quiet">{% blocktranslate count counter=cl.result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %} (<a href="?{% if cl.add_facets %}_facets{% endif %}">{% if cl.show_full_result_count %}{% blocktranslate with full_result_count=cl.full_result_count %}{{ full_result_count }} total{% endblocktranslate %}{% else %}{% translate "Show all" %}{% endif %}</a>)</span>
+{% endif %}
+{% for pair in cl.params.items %}
+    {% if pair.0 != "q" and pair.0 != "active_from" and pair.0 != "active_to" %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endif %}
+{% endfor %}
+</div>
+</form></div>
+<script src="{% static 'admin/js/date_range_filter.js' %}" defer></script>
+{% endblock %}

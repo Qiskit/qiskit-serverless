@@ -7,6 +7,7 @@ import json
 import logging
 import uuid
 from dataclasses import fields as dataclass_fields
+from datetime import datetime, timedelta
 
 from django import forms
 from django.contrib import admin, messages
@@ -609,12 +610,83 @@ class JobProgramFilter(admin.SimpleListFilter):
             choices.insert(0, ("custom", "Custom"))
         return choices
 
+    @staticmethod
+    def _condition(value):
+        """The row condition behind one choice, shared by `queryset` and the "Show counts" numbers."""
+        if value == "custom":
+            return Q(program__isnull=True) | Q(program__provider__isnull=True)
+        return Q(program_id=value)
+
     def queryset(self, request, queryset):
-        if self.value() == "custom":
-            return queryset.filter(Q(program__isnull=True) | Q(program__provider__isnull=True))
         if self.value():
-            return queryset.filter(program_id=self.value())
+            return queryset.filter(self._condition(self.value()))
         return queryset
+
+    def get_facet_counts(self, pk_attname, filtered_qs):
+        """One conditional count per choice, all inside the single aggregate Django already runs.
+
+        Django's default re-applies `queryset()` per choice and wraps it in `pk__in=<subquery>`, so
+        the changelist ran one full scan of the jobs table for every program on the page.
+        """
+        return {
+            f"{i}__c": Count(pk_attname, filter=self._condition(value))
+            for i, (value, _title) in enumerate(self.lookup_choices)
+        }
+
+
+class JobActiveBetweenFilter(admin.ListFilter):
+    """Jobs that were alive at some point between two moments (either end can be left empty).
+
+    A job counts when it touches the range from either side: it started before the range ended
+    AND it finished after the range started. A job still going has no end yet, so it counts as
+    alive for every moment after it started.
+    """
+
+    title = "Active between"
+    # The dates themselves are drawn in the toolbar (admin/api/job/change_list.html); this template is empty
+    template = "admin/api/job/date_range_filter.html"
+    PARAM_FROM = "active_from"
+    PARAM_TO = "active_to"
+
+    def __init__(self, request, params, model, model_admin):
+        super().__init__(request, params, model, model_admin)
+        for name in self.expected_parameters():
+            if name in params:
+                value = params.pop(name)
+                self.used_parameters[name] = value[-1] if isinstance(value, list) else value
+
+    def expected_parameters(self):
+        return [self.PARAM_FROM, self.PARAM_TO]
+
+    def has_output(self):
+        return True
+
+    @staticmethod
+    def _parse(value, end_of_range=False):
+        """A datetime-local ("2026-12-01T09:30") or a plain date, read in the current time zone; None if invalid."""
+        for fmt, is_date in (("%Y-%m-%dT%H:%M", False), ("%Y-%m-%d", True)):
+            try:
+                parsed = datetime.strptime(value, fmt)
+            except (TypeError, ValueError):
+                continue
+            if is_date and end_of_range:
+                # a bare end date means "through that whole day"
+                parsed += timedelta(days=1) - timedelta(seconds=1)
+            return timezone.make_aware(parsed)
+        return None
+
+    def queryset(self, request, queryset):
+        range_start = self._parse(self.used_parameters.get(self.PARAM_FROM))
+        range_end = self._parse(self.used_parameters.get(self.PARAM_TO), end_of_range=True)
+        if range_end is not None:
+            queryset = queryset.filter(created__lte=range_end)
+        if range_start is not None:
+            queryset = queryset.filter(Q(updated__gte=range_start) | ~Q(status__in=Job.TERMINAL_STATUSES))
+        return queryset
+
+    def choices(self, changelist):
+        """Nothing to list: the two dates are drawn in the toolbar, next to the search box."""
+        return iter(())
 
 
 @admin.register(Job)
@@ -632,7 +704,14 @@ class JobAdmin(admin.ModelAdmin):
         "status",
         "instance_crn",
     ]
-    list_filter = ["status", "runner", "filler", JobProgramFilter]
+    list_filter = [
+        JobActiveBetweenFilter,
+        "status",
+        "compute_profile",
+        "runner",
+        "filler",
+        JobProgramFilter,
+    ]
     list_display = [
         "id_column",
         "author_column",
