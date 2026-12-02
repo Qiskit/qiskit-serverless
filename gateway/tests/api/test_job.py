@@ -141,9 +141,33 @@ class TestJobApi:
         """Tests job list filtered by function."""
         self._authorize("test_user")
 
-        jobs_response = self.client.get(reverse("v1:jobs-list"), {"function": "Docker-Image-Program"}, format="json")
+        jobs_response = self.client.get(
+            reverse("v1:jobs-list"), {"function": "Docker-Image-Program", "provider": "default"}, format="json"
+        )
         assert jobs_response.status_code == status.HTTP_200_OK
         assert jobs_response.data.get("count") == 1
+
+    def test_job_list_filter_function_without_provider_is_a_custom_function(self):
+        """Without provider the function is one of the caller's own, so a provider function is not found."""
+        self._authorize("test_user")
+
+        jobs_response = self.client.get(reverse("v1:jobs-list"), {"function": "Docker-Image-Program"}, format="json")
+        assert jobs_response.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_job_list_filter_function_without_provider_ignores_provider_function_with_same_title(self):
+        """A custom function and a provider function can share a title, and without provider only the custom jobs list."""
+        user = self._authorize("same_title_user")
+        provider = Provider.objects.create(name="same_title_provider")
+        for function_provider in (None, provider):
+            program = Program.objects.create(
+                title="same-title", author=user, provider=function_provider, runner=Program.RAY
+            )
+            Job.objects.create(author=user, program=program, runner=Program.RAY)
+
+        jobs_response = self.client.get(reverse("v1:jobs-list"), {"function": "same-title"}, format="json")
+        assert jobs_response.status_code == status.HTTP_200_OK
+        assert jobs_response.data.get("count") == 1
+        assert jobs_response.data.get("results")[0]["program"]["provider"] is None
 
     def test_job_list_filter_pagination(self):
         """Tests job list pagination."""
@@ -332,7 +356,7 @@ class TestJobApi:
         assert user_job.program.provider is None
 
         # Save arguments for user function
-        user_args_storage = get_arguments_storage(user_job)
+        user_args_storage = get_arguments_storage(user_job, None)
         test_args = '{"param": "value"}'
         user_args_storage.save(test_args)
 
@@ -346,7 +370,7 @@ class TestJobApi:
 
         # Verify arguments are NOT in provider path (different job with provider program)
         wrong_provider_job = self._create_job(author="test_user", provider_admin="fake_provider")
-        wrong_provider_storage = get_arguments_storage(wrong_provider_job)
+        wrong_provider_storage = get_arguments_storage(wrong_provider_job, None)
         assert wrong_provider_storage.get() is None
 
     def test_job_arguments_storage_path_provider(self, settings):
@@ -365,7 +389,7 @@ class TestJobApi:
         assert provider_job.program.provider.name == "test_provider"
 
         # Save arguments for provider function
-        provider_args_storage = get_arguments_storage(provider_job)
+        provider_args_storage = get_arguments_storage(provider_job, None)
         provider_test_args = '{"provider_param": "provider_value"}'
         provider_args_storage.save(provider_test_args)
 
@@ -386,7 +410,7 @@ class TestJobApi:
 
         # Verify provider function arguments are NOT in user-only path (different job without provider)
         wrong_user_job = self._create_job(author="test_user")
-        wrong_user_storage = get_arguments_storage(wrong_user_job)
+        wrong_user_storage = get_arguments_storage(wrong_user_job, None)
         assert wrong_user_storage.get() is None
 
     def test_job_update_sub_status(self):
@@ -1023,7 +1047,7 @@ class TestRetrieveJob:
     def test_author_retrieves_the_job_in_one_query(self, authorize):
         program = TestUtils.create_program("one-query-function", author="test_user", provider="one-query-provider")
         profile = ComputeProfile.objects.create(compute_profile_id="one-query-profile", cpu="8", memory="32")
-        job = TestUtils.create_job(author="test_user", program=program, compute_profile_fk=profile)
+        job = TestUtils.create_job(author="test_user", program=program, compute_profile=profile)
         client = authorize("test_user")
 
         with CaptureQueriesContext(connection) as captured:
@@ -1031,7 +1055,7 @@ class TestRetrieveJob:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data["program"]["provider"] == "one-query-provider"
-        assert response.data["compute_profile_fk"]["compute_profile_id"] == "one-query-profile"
+        assert response.data["compute_profile"]["compute_profile_id"] == "one-query-profile"
         assert len(captured) == 1
 
     def test_old_subsidized_job_is_retrieved_as_licensed(self, authorize):

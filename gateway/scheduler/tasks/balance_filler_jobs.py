@@ -3,6 +3,7 @@
 import logging
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
@@ -13,7 +14,9 @@ from core.models import Config, Job, Program
 from core.domain.exceptions.invalid_job_transition_exception import InvalidJobTransitionException
 from core.services.job_transitions import JobTransitionService
 from core.services.runners import RunnerError, RunnerRetryableError
+from core.ibm_cloud.code_engine.fleets.utils import build_fleets_storage_paths
 from core.services.storage import get_arguments_storage
+from core.services.storage.job_storage_paths import save_storage_paths
 from scheduler.health import DB_EXCEPTIONS
 from scheduler.kill_signal import KillSignal
 from scheduler.metrics.scheduler_metrics_collector import SchedulerMetrics
@@ -83,7 +86,7 @@ class BalanceFillerJobs(SchedulerTask):
         profile_label = compute_profile_domain.normalize(profile_row.compute_profile_id)
         slots = Config.get_int(ConfigKey.FILLER_SLOTS)
         real_running = Job.objects.filter(
-            compute_profile_fk=profile_row,
+            compute_profile=profile_row,
             runner=Program.FLEETS,
             status__in=Job.RUNNING_STATUSES,
             filler=False,
@@ -99,12 +102,12 @@ class BalanceFillerJobs(SchedulerTask):
         self.metrics.set_filler_profile_slots(slots)
         self.metrics.set_filler_profile_jobs(real_running, "real")
 
-        # Compared on compute_profile_fk, not on the normalized string: two
+        # Compared on compute_profile, not on the normalized string: two
         # ComputeProfile rows can normalize to the same string, and jobs on a profile
         # the balancer no longer protects would then never be stopped.
         expected = (program.pk, profile_row.pk)
-        stale = [job for job in filler_jobs if (job.program_id, job.compute_profile_fk_id) != expected]
-        current = [job for job in filler_jobs if (job.program_id, job.compute_profile_fk_id) == expected]
+        stale = [job for job in filler_jobs if (job.program_id, job.compute_profile_id) != expected]
+        current = [job for job in filler_jobs if (job.program_id, job.compute_profile_id) == expected]
         self.metrics.set_filler_profile_jobs(len(current), "filler")
 
         if stale:
@@ -144,8 +147,8 @@ class BalanceFillerJobs(SchedulerTask):
             return None
 
         if program.runner != Program.FLEETS:
-            # get_arguments_storage dispatches on runner, so a Ray program would put
-            # the arguments where the Fleets submit cannot find them.
+            # Filler jobs are Fleets jobs, so a Ray program would get Fleets
+            # storage paths it can never use.
             self._log_deactivated(f"function {program} runner is {program.runner}, expected {Program.FLEETS}")
             return None
 
@@ -254,7 +257,7 @@ class BalanceFillerJobs(SchedulerTask):
             author=program.author,
             filler=True,
             runner=Program.FLEETS,
-            compute_profile_fk=program.default_size.compute_profile,
+            compute_profile=program.default_size.compute_profile,
             size_source=Job.SIZE_SOURCE_NONE,
             function_size=program.default_size,
             function_size_name=program.default_size.function_size,
@@ -262,13 +265,18 @@ class BalanceFillerJobs(SchedulerTask):
             env_vars="{}",
             ce_project_name=project.project_name,
             ce_region=project.region,
+            ce_project_id=project.project_id,
         )
         # Two except blocks because a failure before job.save() leaves no row, and one
         # after it leaves a row nothing else can reach.
         try:
-            # Arguments first: a COS failure then leaves no orphan row behind.
-            get_arguments_storage(job).save("{}")
-            job.save()
+            # Arguments first: a COS failure then leaves no orphan row behind. The job and its storage paths are
+            # saved together, so a filler job never exists without them.
+            storage_paths = build_fleets_storage_paths(job, project)
+            get_arguments_storage(job, storage_paths).save("{}")
+            with transaction.atomic():
+                job.save()
+                save_storage_paths(job, storage_paths)
         except DB_EXCEPTIONS:
             # Never swallowed: scheduler/loop.py counts consecutive database failures to restart
             # the pod, and returning normally here would clear a streak.
