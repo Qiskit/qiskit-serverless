@@ -6,6 +6,7 @@
 import json
 import logging
 import uuid
+from dataclasses import fields as dataclass_fields
 
 from django import forms
 from django.contrib import admin, messages
@@ -43,6 +44,7 @@ from core.models import (
     ProgramHistory,
     ComputeResource,
     Job,
+    JobStoragePaths,
     RuntimeJob,
 )
 from core.domain.exceptions.invalid_job_transition_exception import InvalidJobTransitionException
@@ -51,8 +53,11 @@ from core.services.job_transitions import JobTransitionService
 from core.services.workload_best_effort_mirror import WorkloadInlineMirror
 from core.services.runners import RunnerError, RunnerRetryableError
 from core.services.storage.job_file_explorer import JobFileExplorer
+from core.domain.storage_paths import StoragePaths
 
 logger = logging.getLogger("gateway.admin")
+
+STORAGE_PATH_FIELDS = [field.name for field in dataclass_fields(StoragePaths)]
 
 # How many jobs the "Timeline" admin action can carry in the redirect query string
 MAX_TIMELINE_JOBS = 200
@@ -622,7 +627,7 @@ class JobAdmin(admin.ModelAdmin):
         "program__title",
         "program__provider__name",
         "fleet_id",
-        "compute_profile_fk__compute_profile_id",
+        "compute_profile__compute_profile_id",
         "function_size_name",
         "status",
         "instance_crn",
@@ -644,14 +649,25 @@ class JobAdmin(admin.ModelAdmin):
         "author",
         "program",
         "program__provider",
-        "compute_profile_fk",
+        "compute_profile",
     ]
     ordering = ["-created"]
     actions = ["timeline_action"]
     inlines = []
-    autocomplete_fields = ["author", "program", "compute_resource", "config", "compute_profile_fk", "function_size"]
+    autocomplete_fields = ["author", "program", "compute_resource", "config", "compute_profile", "function_size"]
     change_form_template = "admin/api/job/change_form.html"
-    readonly_fields = ["runner", "status_badge", "sub_status", "job_actions", "function_size_name", "fleet_deleted_at"]
+    readonly_fields = [
+        "runner",
+        "status_badge",
+        "sub_status",
+        "job_actions",
+        "function_size_name",
+        "fleet_deleted_at",
+        "ce_project_name",
+        "ce_project_id",
+        "ce_region",
+        "storage_paths_table",
+    ]
     fieldsets = [
         (
             "Info",
@@ -678,13 +694,15 @@ class JobAdmin(admin.ModelAdmin):
                     "filler",
                     "fleet_id",
                     "fleet_deleted_at",
-                    "compute_profile_fk",
+                    "compute_profile",
                     "size_source",
                     "function_size_name",
                     "function_size",
                     "ce_project_name",
+                    "ce_project_id",
                     "ce_region",
                     "code_engine_project",
+                    "storage_paths_table",
                 ]
             },
         ),
@@ -919,12 +937,12 @@ class JobAdmin(admin.ModelAdmin):
     @admin.display(description="Compute Profile")
     def compute_profile_column(self, obj):
         """Fleets compute profile, clicking it searches the changelist for it. Empty for Ray."""
-        if obj.runner != Program.FLEETS or obj.compute_profile_fk is None:
+        if obj.runner != Program.FLEETS or obj.compute_profile is None:
             return ""
         return format_html(
             '<a href="{}" class="qs-cell-link">{}</a>',
-            self._search_link(obj.compute_profile_fk_id),
-            obj.compute_profile_fk,
+            self._search_link(obj.compute_profile_id),
+            obj.compute_profile,
         )
 
     @admin.display(description="Running Size")
@@ -971,6 +989,22 @@ class JobAdmin(admin.ModelAdmin):
         stop_url = reverse("admin:job_stop_job_view", args=[obj.pk])
         button = f'<button type="button" class="button qs-stop-job-btn" data-stop-url="{stop_url}">Stop job</button>'
         return mark_safe(button)
+
+    @admin.display(description="Storage paths")
+    def storage_paths_table(self, obj):
+        """Where the job's files live in COS. Read-only: the job wrote its files there, so changing the row would
+        only make the gateway look somewhere else. Viewing the page never saves a row."""
+        if obj._state.adding or obj.runner != Program.FLEETS:  # pylint: disable=protected-access
+            return "-"
+        row = JobStoragePaths.objects.filter(job=obj).first()
+        if row is None:
+            return "Not saved: the job's files are read from today's layout until its row is filled."
+        rows = format_html_join(
+            "",
+            "<tr><th>{}</th><td><code>{}</code></td></tr>",
+            ((name, getattr(row, name)) for name in STORAGE_PATH_FIELDS if getattr(row, name) is not None),
+        )
+        return format_html("<table>{}</table>", rows)
 
     def has_delete_permission(self, request, obj=None):
         """Disabled: a Job with a pending outbox row must not be deleted casually from the admin."""

@@ -749,12 +749,15 @@ class Job(models.Model):
         blank=True,
     )
     program = models.ForeignKey(to=Program, on_delete=models.SET_NULL, null=True)
-    compute_profile_fk = models.ForeignKey(
+    # The column keeps its pre-rename name: renaming it would break the pods still running the
+    # previous release during a rolling deploy.
+    compute_profile = models.ForeignKey(
         to=ComputeProfile,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="jobs",
+        db_column="compute_profile_fk_id",
         help_text=(
             "Compute profile used by the job, captured at creation time so the "
             "historical compute profile is preserved even if the profile changes later."
@@ -811,6 +814,7 @@ class Job(models.Model):
         max_length=255, null=True, blank=True, help_text="CE project name at execution time"
     )
     ce_region = models.CharField(max_length=50, null=True, blank=True, help_text="CE region at execution time")
+    ce_project_id = models.CharField(max_length=255, null=True, blank=True, help_text="CE project id at execution time")
 
     objects: JobQuerySet = JobQuerySet.as_manager()
 
@@ -845,17 +849,6 @@ class Job(models.Model):
     def in_terminal_state(self):
         """Returns true if job is in terminal state."""
         return self.status in self.TERMINAL_STATUSES
-
-    @property
-    def compute_profile_id(self) -> str | None:
-        """Bare compute-profile string from the FK (the source of truth).
-
-        ``ComputeProfile`` uses ``compute_profile_id`` as its ``CharField``
-        primary key, so Django stores that string directly in
-        ``compute_profile_fk_id`` on this row — no extra query needed.
-        Returns ``None`` for Ray jobs and any row with no FK set.
-        """
-        return self.compute_profile_fk_id
 
     @property
     def size_label(self) -> str | None:
@@ -1079,6 +1072,43 @@ class WorkloadMirror(models.Model):
 
     def __str__(self):
         return f"<WorkloadMirror job={self.job_id}>"
+
+
+class JobStoragePaths(models.Model):
+    """Where the files of a Fleets job live in COS (see core/domain/storage_paths.py). Fleets jobs only: a Ray job
+    never has a row, and its files are found as before, from its runner's own layout. The row is written in the
+    transaction that creates the job, after its arguments are uploaded, and the container's mounts and every reader
+    take the bucket and the key from it, so a later change to the layout or the bucket names only affects new jobs.
+    The COS credentials come from the project the job saved at creation (``Job.ce_project_id`` and
+    ``Job.ce_region``), not from this row. The names are copies, not foreign keys: the files stay where they are
+    when the function or the project is changed or deleted, so the row must not depend on either. A job without
+    one (created before this table, or by an old pod during a rollout) is read from today's layout until a data
+    migration fills its row."""
+
+    job = models.OneToOneField(to=Job, on_delete=models.CASCADE, primary_key=True, related_name="storage_paths")
+    created = models.DateTimeField(auto_now_add=True)
+
+    user_bucket = models.CharField(max_length=255)
+    provider_bucket = models.CharField(max_length=255, null=True, blank=True)
+    user_pds = models.CharField(max_length=255)
+    provider_pds = models.CharField(max_length=255, null=True, blank=True)
+
+    user_function_prefix = models.CharField(max_length=1024)
+    user_job_prefix = models.CharField(max_length=1024)
+    provider_function_prefix = models.CharField(max_length=1024, null=True, blank=True)
+    provider_job_prefix = models.CharField(max_length=1024, null=True, blank=True)
+
+    arguments_key = models.CharField(max_length=1024)
+    results_key = models.CharField(max_length=1024)
+    user_log_key = models.CharField(max_length=1024)
+    provider_log_key = models.CharField(max_length=1024, null=True, blank=True)
+
+    class Meta:
+        app_label = "api"
+        verbose_name_plural = "job storage paths"
+
+    def __str__(self):
+        return f"<JobStoragePaths job={self.job_id}>"
 
 
 class GroupMetadata(models.Model):

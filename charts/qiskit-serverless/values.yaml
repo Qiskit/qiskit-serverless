@@ -120,6 +120,13 @@ gateway:
       secretRef: ""
       key: payload
       secretStoreName: qiskit-serverless
+    appConfig:
+      # Independent of application.appConfig.enabled, so the credential can be
+      # provisioned and verified before the client is switched on.
+      createExternalSecret: false
+      name: ""
+      secretRef: ""
+      secretStoreName: qiskit-serverless
 
 # ===================
 # Kuberay Operator

@@ -65,12 +65,19 @@ Gateway is the API that we offer to manage Qiskit Patterns. Scheduler is the par
 | application.ray.memory                    | gigabytes of available memory per ray node                                                                                                                                                    |
 | application.limits.maxJobsPerUser         | maximum numbers of jobs that a user can have running at the same time                                                                                                                         |
 | application.limits.maxComputeResources    | maximum numbers of jobs that the cluster can manage at the same time                                                                                                                          |
+| application.appConfig.enabled             | enable / disable the IBM Cloud App Configuration client in the gateway and scheduler                                                                                                          |
+| application.appConfig.collectionId        | App Configuration collection to read features and properties from                                                                                                                             |
+| application.appConfig.environmentId       | App Configuration environment to read features and properties from; can differ per deployment                                                                                                 |
 | secrets.secretKey.create                  | enable / disable gateway's secretKey creation                                                                                                                                                 |
 | secrets.secretKey.*                       | `name` and `key` let you to specify the secret and `value` the value for the secret                                                                                                           |
 | secrets.servicePsql.create                | Port number that service will be exposed externally                                                                                                                                           |
 | secrets.servicePsql.*                     | `name` and `key` let you to specify the secret and `value` the value for the secret                                                                                                           |
 | secrets.superuser.create                  | Port number that service will be exposed externally                                                                                                                                           |
 | secrets.superuser.*                       | `name` and `key` let you to specify the secret and `value` the value for the secret                                                                                                           |
+| secrets.appConfig.createExternalSecret    | create an ExternalSecret for the App Configuration credential; independent of `application.appConfig.enabled`, so the secret can be synced and checked first                                  |
+| secrets.appConfig.name                    | name of the secret holding the App Configuration API key (`api_key`, not `IBM_CLOUD_API_KEY`), instance GUID (`guid`) and region (`region`)                                                   |
+| secrets.appConfig.secretRef               | Secrets Manager reference for the service credential (JSON); only `apikey` (as `api_key`), `guid` and `region` are extracted into the secret                                                  |
+| secrets.appConfig.secretStoreName         | SecretStore the ExternalSecret reads from (default: `qiskit-serverless`)                                                                                                                      |
 
 **Event Streams (Multi-Region)**
 
