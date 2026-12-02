@@ -110,3 +110,31 @@ def test_threads_asking_for_the_same_key_at_once_build_it_once():
 
     assert len(builds) == 1
     assert len({id(client) for client in results}) == 1
+
+
+def test_a_slow_build_of_one_key_does_not_hold_up_the_others():
+    cache = CosClientCache(ttl_seconds=60)
+    cache.get("fast", lambda: "fast client")
+    building, release = threading.Event(), threading.Event()
+
+    def slow_build():
+        building.set()
+        release.wait(timeout=5)
+        return "slow client"
+
+    slow = threading.Thread(target=cache.get, args=("slow", slow_build))
+    slow.start()
+    building.wait(timeout=5)
+    try:
+        other = []
+        asker = threading.Thread(target=lambda: other.append(cache.get("fast", object)))
+        new_key = threading.Thread(target=lambda: other.append(cache.get("other", lambda: "other client")))
+        asker.start()
+        new_key.start()
+        asker.join(timeout=2)
+        new_key.join(timeout=2)
+        assert not asker.is_alive() and not new_key.is_alive()
+        assert sorted(other) == ["fast client", "other client"]
+    finally:
+        release.set()
+        slow.join()

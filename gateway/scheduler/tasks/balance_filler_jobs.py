@@ -20,7 +20,7 @@ from core.services.storage.job_storage_paths import save_storage_paths
 from scheduler.health import DB_EXCEPTIONS
 from scheduler.kill_signal import KillSignal
 from scheduler.metrics.scheduler_metrics_collector import SchedulerMetrics
-from scheduler.schedule import FleetsJobCanceller, FleetsJobSubmitter
+from scheduler.schedule import FleetsJobCanceller, FleetsJobSubmitter, first_cancel_refusal
 from .task import SchedulerTask
 
 logger = logging.getLogger("scheduler.BalanceFillerJobs")
@@ -350,7 +350,8 @@ class BalanceFillerJobs(SchedulerTask):
             )
             return
         except RunnerError as ex:
-            logger.warning(
+            log = logger.error if first_cancel_refusal(job) else logger.debug
+            log(
                 "[BalanceFillerJobs] job_id=%s fleet_id=%s cancel could not be sent, the filler stays active: %s",
                 job.id,
                 job.fleet_id,

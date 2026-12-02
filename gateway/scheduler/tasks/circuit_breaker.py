@@ -35,9 +35,12 @@ class CircuitBreaker:
     @property
     def is_open(self) -> bool:
         """Whether sends should currently be skipped."""
-        pause_seconds = self._pause_seconds()  # don't do this inside the lock: it can query the database
         with self._lock:
             if self._opened_at is None:
+                return False  # closed, which is nearly always: no Config read, so no query
+        pause_seconds = self._pause_seconds()  # don't do this inside the lock: it can query the database
+        with self._lock:
+            if self._opened_at is None:  # another thread closed it while the pause was being read
                 return False
             if time.monotonic() - self._opened_at < pause_seconds:
                 return True
