@@ -33,9 +33,7 @@ from scheduler.tasks.circuit_breaker import CircuitBreaker
 User: Model = get_user_model()
 logger = logging.getLogger("scheduler.schedule")
 
-# Jobs whose cancel was refused, so first_cancel_refusal reports each one once. The loops that cancel run in
-# different threads, so the set is only touched holding the lock. It never holds more than the limit: it is emptied
-# when full, and a job leaves it when its cancel goes through.
+# Jobs whose cancel was refused, so first_cancel_refusal reports each one once. Emptied when full.
 _REFUSED_CANCEL_WARNED: set[str] = set()
 _REFUSED_CANCEL_LIMIT = 10_000
 _refused_cancel_lock = threading.Lock()
@@ -82,8 +80,7 @@ class RegionBreakers:
 
     def __init__(self) -> None:
         self.breakers: dict[str | None, CircuitBreaker] = {}
-        # Loops in different threads share these breakers: two threads asking for a new region at once must get
-        # the same breaker, or the failures counted on one of them would be lost.
+        # two threads asking for a new region at once must get the same breaker
         self._lock = threading.Lock()
 
     def get_breaker(self, region: str | None) -> CircuitBreaker:
@@ -94,7 +91,7 @@ class RegionBreakers:
             return self.breakers[region]
 
     def snapshot(self) -> list[tuple[str | None, CircuitBreaker]]:
-        """The breakers built so far, as a copy that is safe to loop over while another thread adds a region."""
+        """A copy of the breakers built so far, safe to loop over while another thread adds a region."""
         with self._lock:
             return list(self.breakers.items())
 

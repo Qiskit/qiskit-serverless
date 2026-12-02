@@ -1,9 +1,7 @@
 """In-memory circuit breaker for a scheduler task's outbound sends.
 
-Not persisted: a process restart resets it to closed. The scheduler runs several loops, each in its own thread, and
-the Fleets breakers are shared between them (the submitter and the canceller feed the same ones), so every method
-that reads or writes the state of a breaker holds its lock. The Config entries are read before taking it, because a
-read can reach the database when its cache entry has expired, and no other loop should wait for that query.
+Not persisted: a process restart resets it to closed. Loops in different threads share these breakers, so the state
+is only touched holding the lock. Config entries are read before taking it, because a read can query the database.
 """
 
 import threading
@@ -38,7 +36,7 @@ class CircuitBreaker:
         with self._lock:
             if self._opened_at is None:
                 return False  # closed, which is nearly always: no Config read, so no query
-        pause_seconds = self._pause_seconds()  # don't do this inside the lock: it can query the database
+        pause_seconds = self._pause_seconds()
         with self._lock:
             if self._opened_at is None:  # another thread closed it while the pause was being read
                 return False
@@ -55,7 +53,7 @@ class CircuitBreaker:
 
     def record_failure(self) -> None:
         """Count one failed send, opening the breaker once the threshold is reached."""
-        failure_threshold = self._failure_threshold()  # don't do this inside the lock: it can query the database
+        failure_threshold = self._failure_threshold()
         with self._lock:
             self._consecutive_failures += 1
             if self._consecutive_failures >= failure_threshold and self._opened_at is None:

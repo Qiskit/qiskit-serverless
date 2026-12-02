@@ -66,8 +66,7 @@ class UpdateFleetsJobsStatuses(SchedulerTask):
             with observe_operation(FLEET_STATUS_READ):
                 new_status = runner.status()
         except UnrecognizedFleetTaskStateError as ex:
-            # Not a failure of the job: Code Engine probably renamed a state. The job waits as for any unknown status,
-            # and its timeline says why, once.
+            # Not a job failure: Code Engine probably renamed a state. The job waits, and its timeline says why.
             self._record_unrecognized_state(job, ex)
             new_status = None
         except (RunnerError, ValueError) as ex:
@@ -115,11 +114,8 @@ class UpdateFleetsJobsStatuses(SchedulerTask):
         return True
 
     def _record_unrecognized_state(self, job: Job, error: UnrecognizedFleetTaskStateError) -> None:
-        """Leave an error event on the job the first time its task states are not recognised.
-
-        Whether it was already written is read from the job's own events, not remembered by the process, so it
-        survives a restart and a loop that polls every job once a second does not repeat it.
-        """
+        """Leave an error event the first time a job's task states are not recognised. Read from the job's own
+        events, so it survives a restart."""
         already_written = JobEvent.objects.filter(
             job=job, event_type=JobEventType.ERROR, data__code=_UNRECOGNIZED_STATE_CODE
         ).exists()
@@ -274,8 +270,8 @@ class UpdateFleetsJobsStatuses(SchedulerTask):
     def _increment_terminal_counter(self, job: Job) -> None:
         """Increment terminal jobs counter."""
         if job.filler:
-            # A filler never counts as user demand, so it has its own two counters. It is meant to run for ever, so
-            # one that ends STOPPED was stopped (by the balancer), and SUCCEEDED or FAILED means it ended by itself.
+            # A filler is not user demand, so it has its own counters. It should run for ever: STOPPED means the
+            # balancer stopped it, SUCCEEDED or FAILED that it ended by itself.
             if job.status == Job.STOPPED:
                 self.metrics.increment_filler_jobs_stopped()
             else:

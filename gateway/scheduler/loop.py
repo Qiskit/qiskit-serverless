@@ -13,17 +13,13 @@ from scheduler.tasks.task import SchedulerTask
 
 logger = logging.getLogger("scheduler.loop")
 
-# A loop that finished its tasks faster than this sleeps for the rest, so an idle loop does not spin
+# An idle loop sleeps up to this long, so it does not spin
 MIN_ITERATION_SECONDS = 1
 
 
 class SchedulerLoop:
-    """Runs its tasks one after the other, so the order inside a loop is guaranteed, and repeats until a stop is
-    requested. A slow task delays the next ones of its own loop only: the other loops have their own thread.
-
-    Django keeps one database connection per thread, so every loop has its own, and the connection checks of the
-    loop only touch that one.
-    """
+    """Runs its tasks in order and repeats until a stop is requested. A slow task only delays the next ones of its
+    own loop. Django keeps one database connection per thread, so every loop has its own."""
 
     def __init__(
         self,
@@ -48,11 +44,11 @@ class SchedulerLoop:
         self._thread.start()
 
     def is_alive(self) -> bool:
-        """Whether the thread of the loop is still running."""
+        """Whether the thread is still running."""
         return self._thread is not None and self._thread.is_alive()
 
     def join(self) -> None:
-        """Wait for the thread of the loop to end, which it does once it sees the stop request."""
+        """Wait for the thread to end."""
         if self._thread is not None:
             self._thread.join()
 
@@ -60,11 +56,10 @@ class SchedulerLoop:
         try:
             self.run()
         except BaseException:  # pylint: disable=broad-exception-caught
-            # Nothing starts this loop again, so the process has to be restarted: the liveness probe will say so
+            # Nothing restarts it: the liveness probe will say so
             logger.exception("Scheduler loop %s died", self.name)
             self.health.set_loop_dead(self.name)
         finally:
-            # The connection belongs to this thread and nobody else can close it
             connections.close_all()
 
     def run(self) -> None:
@@ -72,7 +67,7 @@ class SchedulerLoop:
         logger.info("Scheduler loop %s started", self.name)
         while not self.kill_signal.received:
             start_time = time.monotonic()
-            # the scheduler serves no request, so it runs Django's per-request connection check itself
+            # no request ends here, so run Django's per-request connection check ourselves
             close_old_connections()
 
             for task in self.tasks:
@@ -82,10 +77,8 @@ class SchedulerLoop:
 
             elapsed = time.monotonic() - start_time
 
-            # Store the elapsed time and the last time check
             self.metrics.observe_scheduler_iteration(self.name, elapsed)
 
-            # don't delay more than the minimum if the loop was busy; a stop request wakes the sleep up
             if not self.kill_signal.received and elapsed < MIN_ITERATION_SECONDS:
                 self.kill_signal.wait(MIN_ITERATION_SECONDS - elapsed)
         logger.info("Scheduler loop %s finished", self.name)
@@ -99,8 +92,7 @@ class SchedulerLoop:
             first_error = self.health.set_db_error(self.name)
             self.metrics.increase_task_error(task.name, ex)
 
-            # Force-close the connection so the next task in this iteration
-            # gets a fresh one rather than retrying on the same broken connection.
+            # so the next task gets a fresh connection, not the broken one
             connection.close()
             if first_error:
                 logger.exception("Error in %s (loop %s): %s", task.name, self.name, ex)

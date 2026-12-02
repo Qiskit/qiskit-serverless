@@ -52,8 +52,7 @@ class KafkaSender(BatchSender):
     def __init__(self, producers: KafkaProducers | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._producers = producers or KafkaProducers()
         self._clock = clock
-        # the scheduler loops share one sender and each drops from its own thread, and the delivery callbacks run in
-        # whichever thread polls, so the drop counters are only touched holding this lock
+        # loops in different threads share this sender
         self._drop_lock = threading.Lock()
         self._dropped = 0  # best effort messages lost since the last warning
         self._last_drop_warning = float("-inf")

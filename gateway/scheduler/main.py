@@ -51,19 +51,17 @@ class Main:
 
         # Write new defaults that this version might have (this is also done in the Gateway, first come, first write)
         Config.add_defaults()
-        # This connection belongs to the main thread, which only waits from now on and would never close it
         connections.close_all()
 
-        # One service for every task that changes a job status, so the Kafka producers are created once, and only the
-        # scheduler sends the intermediate workload statuses.
+        # One service for every task that changes a job status, so the Kafka producers are created once
         transitions = JobTransitionService(workload_mirror=WorkloadBackgroundMirror())
         # one breaker per dependency per region
         breakers = FleetsBreakers()
         submitter = FleetsJobSubmitter(transitions, breakers)
         canceller = FleetsJobCanceller(transitions, breakers)
 
-        # Inside a loop the tasks run in order. Across loops there is no order, so a task that wants fresh data
-        # reads what the database holds, which is at most one iteration of the other loop old.
+        # Tasks run in order inside a loop. Across loops there is no order: what a task reads from the database can
+        # be one iteration of another loop old.
         self.add_loop(
             "ray",
             # submit jobs, status change from QUEUED to PENDING/FAILED
@@ -75,11 +73,10 @@ class Main:
             "fleets-schedule",
             ScheduleFleetsJobs(self.kill_signal, self.metrics, submitter),
             StopBlockedFleetsJobs(self.kill_signal, canceller),
-            # keeps a scarce compute profile busy with filler jobs, which the other tasks leave alone
             BalanceFillerJobs(self.kill_signal, self.metrics, transitions, submitter, canceller),
         )
 
-        # alone, so a slow submit can never make it miss the PENDING and RUNNING states of a short job
+        # alone, so a slow submit cannot make it miss the PENDING and RUNNING states of a short job
         self.add_loop(
             "fleets-update",
             UpdateFleetsJobsStatuses(self.kill_signal, self.metrics, transitions, canceller),
@@ -91,13 +88,12 @@ class Main:
             ConsumeBlockedAccountEvents(self.kill_signal, self.metrics),
             OutboxTask(self.kill_signal, self.metrics),
             FreeFleetsResources(self.kill_signal, self.metrics, breakers),
-            # last, so the gauge shows the cleanup breaker as this iteration left it. The submit and cancel
-            # breakers are fed by other loops, so the gauge can be one iteration of those loops behind
+            # last, so the gauge sees this iteration's cleanup breaker
             ExportFleetsBreakers(self.metrics, breakers),
         )
 
     def add_loop(self, name: str, *tasks: SchedulerTask) -> None:
-        """Add a loop that runs these tasks in order, with what every loop shares."""
+        """Add a loop that runs these tasks in order."""
         self.loops.append(SchedulerLoop(name, list(tasks), self.kill_signal, self.metrics, self.health))
 
     def start_http_server(self):
@@ -121,7 +117,6 @@ class Main:
     def run(self):
         """Run the loops, each in its own thread, until the kill signal is received or a loop dies."""
         logger.info("Scheduler started with the loops: %s", ", ".join(loop.name for loop in self.loops))
-        # The scheduler's threads share this pool to hand slow calls to background threads
         get_background_executor().init()
         try:
             for loop in self.loops:
@@ -131,33 +126,31 @@ class Main:
             dead_loops = self.end_process()
 
         if dead_loops:
-            # raised after the cleanup, not inside it, so it cannot hide an error that was already on its way out.
-            # A non-zero exit makes docker or Kubernetes restart the process
+            # a non-zero exit makes docker or Kubernetes restart the process
             raise RuntimeError(f"Scheduler loops died: {', '.join(dead_loops)}")
         logger.info("Scheduler finished")
 
     def wait_for_the_end(self) -> None:
-        """Wait on the main thread, which is the one Python delivers the signals to, until a stop is requested or a
-        loop dies: a dead loop is not coming back, and the others would run on without it."""
+        """Wait on the main thread (the one that gets the signals) until a stop is requested or a loop dies."""
         while not self.kill_signal.wait(1):
             if self.dead_loops():
                 return
 
     def dead_loops(self) -> list[str]:
-        """The names of the loops whose thread ended without a stop being requested."""
+        """The loops whose thread ended without a stop being requested."""
         if self.kill_signal.received:
             return []
         return [loop.name for loop in self.loops if not loop.is_alive()]
 
     def end_process(self) -> list[str]:
-        """Stop and release everything, in order. Returns the names of the loops that died before the stop."""
+        """Stop and release everything. Returns the loops that died before the stop."""
         dead_loops = self.dead_loops()
         if dead_loops:
             logger.error("Scheduler loops %s are not running, stopping the scheduler", dead_loops)
         self.kill_signal.received = True
         self.join_loops()
         try:
-            # after the loops, so running background tasks finish while the clients they use are still open
+            # after the loops, so running background tasks finish while their clients are still open
             get_background_executor().shutdown()
         finally:
             try:
@@ -170,7 +163,7 @@ class Main:
         return dead_loops
 
     def join_loops(self):
-        """Wait for every loop thread to finish its iteration, each on its own."""
+        """Wait for every loop thread to end."""
         for loop in self.loops:
             try:
                 loop.join()

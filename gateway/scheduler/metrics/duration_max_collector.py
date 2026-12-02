@@ -12,9 +12,9 @@ WINDOW_SECONDS = 120
 
 
 class DurationMaxCollector(Collector):
-    """Keeps the samples of the last WINDOW_SECONDS and reports their maximum at scrape time. A histogram cannot tell
-    the slowest event. The loop threads record and the HTTP server thread reads, so the samples sit behind a lock.
-    Tasks are keyed by task name and loops by loop name, in separate dicts so a loop and a task can share a name."""
+    """Keeps the samples of the last WINDOW_SECONDS and reports their maximum at scrape time, which a histogram cannot.
+    Loop threads record and the HTTP thread reads, so the samples sit behind a lock. Tasks and loops are kept apart
+    so one of each can share a name."""
 
     def __init__(self, registry: CollectorRegistry):
         self._lock = threading.Lock()
@@ -23,11 +23,11 @@ class DurationMaxCollector(Collector):
         registry.register(self)
 
     def record(self, name: str, elapsed_seconds: float) -> None:
-        """Record the duration of one task execution."""
+        """Record one run of a task."""
         self._record(self._tasks, name, elapsed_seconds)
 
     def record_loop(self, loop: str, elapsed_seconds: float) -> None:
-        """Record the duration of one iteration of a loop."""
+        """Record one iteration of a loop."""
         self._record(self._loops, loop, elapsed_seconds)
 
     def _record(self, group: dict[str, deque], name: str, elapsed_seconds: float) -> None:

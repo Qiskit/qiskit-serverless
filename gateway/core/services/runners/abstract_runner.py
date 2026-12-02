@@ -35,8 +35,7 @@ class RunnerRetryableError(RunnerError):
 
 
 class UnrecognizedFleetTaskStateError(RunnerError):
-    """Code Engine probably renamed or added a state. The job update doesn't fail: the caller reads it as an
-    unknown status, which ends at the timeout."""
+    """Code Engine probably renamed or added a state. The caller reads it as an unknown status."""
 
     def __init__(self, message: str, states: list[str]):
         super().__init__(message)
