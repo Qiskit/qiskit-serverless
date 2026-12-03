@@ -1090,3 +1090,214 @@ a.qs-cell-link:hover {
     text-align: center;
     padding: 10px 15px;
 }
+
+/* "Show counts" in the filter sidebar: the number sits at the right edge, aligned in a column,
+   and a choice with no jobs fades out */
+#changelist-filter li a:has(.qs-facet-count) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#changelist-filter .qs-facet-count {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, Menlo, monospace;
+    text-align: right;
+}
+
+/* SEARCH ROW of the Job changelist — Carbon style: the search box, the Start and End dates and
+   the Search button on one line, each 40px tall. Blue outlined buttons (Carbon "tertiary"). */
+
+#changelist-search .qs-search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+#changelist-search #searchbar {
+    height: 40px;
+    box-sizing: border-box;
+}
+
+#changelist-search .qs-search-row > label {
+    align-self: center;
+}
+
+#changelist-search .qs-search-row .small.quiet {
+    align-self: center;
+}
+
+.qs-date-field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.qs-date-caption {
+    font-size: 0.75rem;
+    letter-spacing: 0.32px;
+    color: var(--body-quiet-color);
+}
+
+/* a date that is set has the blue border and text; an empty one is small and faded grey, because it
+   does not filter */
+.qs-date-btn {
+    min-width: 168px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--primary);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--primary);
+    font-family: var(--font-family-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.16px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 70ms cubic-bezier(0, 0, 0.38, 0.9);
+}
+
+.qs-date-btn:hover {
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.qs-date-btn:focus-visible {
+    outline: 2px solid var(--qs-focus);
+    outline-offset: 1px;
+}
+
+.qs-date-btn.is-empty {
+    border-color: var(--border-color);
+    color: var(--body-quiet-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+    opacity: 0.7;
+}
+
+/* Search is the primary action: filled IBM blue (Carbon "primary" button) */
+#changelist-search input[type=submit] {
+    height: 40px;
+    padding: 0 28px;
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: #fff;
+    cursor: pointer;
+}
+
+#changelist-search input[type=submit]:hover {
+    background: #0353e9;
+    border-color: #0353e9;
+}
+
+#changelist-search input[type=submit]:active {
+    background: #002d9c;
+    border-color: #002d9c;
+}
+
+.qs-date-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    width: 240px;
+    margin-top: 4px;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--body-bg);
+    color: var(--body-fg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.qs-date-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.qs-date-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    text-align: center;
+}
+
+.qs-date-popup button {
+    cursor: pointer;
+}
+
+.qs-date-grid button {
+    padding: 4px 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--body-fg);
+}
+
+.qs-date-grid button:hover {
+    background: var(--darkened-bg);
+}
+
+/* a day that can't be picked (in the future, or past the other end of the range) is faded out */
+.qs-date-grid button.is-disabled,
+.qs-date-grid button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.qs-date-grid button.is-disabled:hover,
+.qs-date-grid button:disabled:hover {
+    background: transparent;
+}
+
+.qs-date-head button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.qs-date-grid button.is-today {
+    outline: 1px solid var(--border-color);
+}
+
+.qs-date-grid button.is-in-range {
+    background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.qs-date-grid button.is-picked {
+    background: var(--primary);
+    color: #fff;
+}
+
+.qs-date-dow {
+    font-size: 0.7rem;
+    color: var(--body-quiet-color);
+}
+
+.qs-date-time {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.qs-date-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* OK and Clear come and go, so "hidden" has to win over the display set above */
+.qs-date-popup [hidden] {
+    display: none !important;
+}
+
+#changelist-filter li.qs-facet-zero a {
+    color: var(--body-quiet-color);
+    opacity: 0.55;
+}
