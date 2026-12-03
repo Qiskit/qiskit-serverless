@@ -109,6 +109,9 @@
 
 // --- click a job row to show its details below the chart, and pin its overlap partners ---
 (function () {
+    const widget = document.querySelector(".qs-timeline");
+    const selectedJob = widget ? widget.dataset.selectedJob : "";
+
     function rowsById(ids) {
         return ids
             .split(",")
@@ -138,6 +141,18 @@
             document.querySelectorAll(".qs-job-details").forEach(function (panel) {
                 panel.classList.toggle("is-visible", panel.dataset.jobId === jobId);
             });
+
+            // on a job's own timeline (and on the home), clicking another job travels to that
+            // job's timeline, keeping the number of neighbours or the window that was open
+            if (widget && widget.dataset.around && jobId !== selectedJob) {
+                window.location.assign(widget.dataset.navBase + "?around=" + jobId + "&" + widget.dataset.navQuery);
+            }
         });
     });
+
+    // opened from a job's own "Timeline" button: start with that job already selected
+    if (selectedJob) {
+        const selectedRow = document.querySelector('.job-row[data-job-id="' + selectedJob + '"]');
+        if (selectedRow) selectedRow.dispatchEvent(new MouseEvent("click"));
+    }
 })();

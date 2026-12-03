@@ -21,6 +21,7 @@
         <a class="active">{% translate "Edit Job" %}</a>
         <a href="{% url 'admin:job_events_view' original.pk %}">{% translate "Events" %}</a>
         <a href="{% url 'admin:job_files_view' original.pk %}">{% translate "Storage Files" %}</a>
+        <a href="{% url 'admin:job_timeline_view' %}?around={{ original.pk }}">{% translate "Timeline" %}</a>
         <a href="{% add_preserved_filters history_url %}">{% translate "History" %}</a>
     </div>
     {% include "admin/api/job/_job_subtitle.html" with job_instance=original %}

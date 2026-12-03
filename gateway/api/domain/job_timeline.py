@@ -13,6 +13,7 @@ import calendar
 import html
 from datetime import timedelta
 
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
@@ -50,6 +51,16 @@ FILLER_HATCH_PATTERN = (
     '<line x1="0" y1="0" x2="0" y2="6" stroke="#525252" stroke-width="3" stroke-opacity="0.55"/>'
     "</pattern></defs>"
 )
+
+# Width in pixels of the time axis itself (the margins with the labels come on top). The page lets the
+# operator pick a narrower one so more days fit on screen, without shrinking the text.
+DEFAULT_CHART_WIDTH = 2200
+
+# Width of one character of the monospace text in the chart, for the size it is drawn at: it decides
+# whether a time fits in a segment, and where the times drawn after the bar start
+INLINE_CHAR_WIDTH = 5.4  # inside a segment, font-size 9
+OUTSIDE_CHAR_WIDTH = 6.0  # after the bar, font-size 10
+OUTSIDE_GAP = 10
 
 
 def _jobs_from_queryset(jobs_qs):
@@ -232,22 +243,29 @@ def build_concurrency_path(series, t_min, t_max, x, cy):
     return path_d
 
 
-def build_svg(jobs, overlaps):  # pylint: disable=too-many-locals,too-many-statements,too-many-branches
-    """Build SVG timeline visualization."""
-    margin_left, margin_right = 260, 260
+def build_svg(
+    jobs, overlaps, focus_id=None, window=None
+):  # pylint: disable=too-many-locals,too-many-statements,too-many-branches
+    """Build SVG timeline visualization.
+
+    `window` is an optional (start, end) pair that fixes the time axis. Without it the axis spans
+    the jobs, with a little room on each side. With it, whatever of a job falls outside the window
+    is cut at the edge of the chart, and a segment fully outside is not drawn.
+    """
+    chart_w = DEFAULT_CHART_WIDTH
+    margin_left, margin_right = 260, 420
     margin_top, margin_bottom = 20, 60
     row_h = 16
     row_gap = 3
-    chart_w = 2200
     concurrency_h = 90
 
     all_starts = [j["t_queue"] for j in jobs if j["t_queue"]]
     all_ends = [j["t_end"] for j in jobs if j["t_end"]]
     # the real bounds of the selected jobs, returned as-is for the "range X to Y" display text
-    real_t_min = min(all_starts)
-    real_t_max = max(all_ends)
+    real_t_min = window[0] if window else min(all_starts)
+    real_t_max = window[1] if window else max(all_ends)
     span = (real_t_max - real_t_min).total_seconds() or 1
-    pad = span * 0.02
+    pad = 0 if window else span * 0.02
     # the chart itself gets a little breathing room on each side; this padded range drives the
     # chart geometry only, never the displayed range text
     t_min = real_t_min - timedelta(seconds=pad)
@@ -255,6 +273,7 @@ def build_svg(jobs, overlaps):  # pylint: disable=too-many-locals,too-many-state
     span = (t_max - t_min).total_seconds()
 
     def x(dt):
+        dt = min(max(dt, t_min), t_max)  # whatever lies outside the window is drawn at its edge
         return margin_left + (dt - t_min).total_seconds() / span * chart_w
 
     jobs_sorted = sort_jobs(jobs)
@@ -424,6 +443,12 @@ def build_svg(jobs, overlaps):  # pylint: disable=too-many-locals,too-many-state
         )
 
         overlaps_attr = ",".join(html.escape(i) for i in overlap_ids)
+        if job["id"] == focus_id:
+            # the job the page was opened for: a band across the whole row, behind everything else
+            svg.append(
+                f'<rect x="0" y="{y - row_gap / 2:.1f}" width="{total_w}" height="{row_h + row_gap}" '
+                f'class="qs-focus-band" pointer-events="none"/>'
+            )
         svg.append(
             f'<g class="job-row" data-profile="{html.escape(job["profile"])}" '
             f'data-runner="{html.escape(job["runner"])}" data-job-id="{html.escape(job["id"])}" '
@@ -433,43 +458,61 @@ def build_svg(jobs, overlaps):  # pylint: disable=too-many-locals,too-many-state
         svg.append(f"<title>{html.escape(tooltip)}</title>")
 
         bar_end_x = x(job["t_queue"]) if job["t_queue"] else margin_left
-        overflow_parts = []
+        # one entry per drawn segment: its svg pieces, its "STATUS time" for the summary after the bar, its color
+        drawn = []
         for seg_start, seg_end, seg_status in job["segments"]:
+            if seg_end <= t_min or seg_start >= t_max:
+                continue  # entirely outside the window
             sx1, sx2 = x(seg_start), x(seg_end)
-            color = STATUS_COLOR.get(seg_status, "#64748b")
-            svg.append(
+            color = FILLER_TEXT_COLOR if job["filler"] else STATUS_COLOR.get(seg_status, "#64748b")
+            bar_color = STATUS_COLOR.get(seg_status, "#64748b")
+            pieces = [
                 f'<rect x="{sx1:.1f}" y="{y}" width="{max(sx2 - sx1, 1.5):.1f}" height="{row_h}" '
-                f'class="qs-seg-border qs-seg-{html.escape(seg_status.lower())}" fill="{color}"/>'
-            )
+                f'class="qs-seg-border qs-seg-{html.escape(seg_status.lower())}" fill="{bar_color}"/>'
+            ]
             if job["filler"]:
-                svg.append(
+                pieces.append(
                     f'<rect x="{sx1:.1f}" y="{y}" width="{max(sx2 - sx1, 1.5):.1f}" height="{row_h}" '
                     f'fill="url(#qs-filler-hatch)" pointer-events="none"/>'
                 )
-            # the segment's own status and duration, drawn inside it when they fit; otherwise
-            # they join the other segments that didn't fit in a summary drawn after the bar
+            # inside the segment goes "STATUS time" when all of it fits, else the time alone, else
+            # nothing; the summary after the bar (see below) has every segment whether it fit or not
             seg_time = fmt_dur((seg_end - seg_start).total_seconds())
-            inline_text = f"{seg_status} {seg_time}"
-            if len(inline_text) * 5.4 + 4 <= sx2 - sx1:
+            inline_text = next(
+                (t for t in (f"{seg_status} {seg_time}", seg_time) if len(t) * INLINE_CHAR_WIDTH + 4 <= sx2 - sx1),
+                None,
+            )
+            if inline_text:
                 seg_text_color = FILLER_TEXT_COLOR if job["filler"] else STATUS_TEXT_COLOR.get(seg_status, "#0b1020")
-                svg.append(
+                pieces.append(
                     f'<text x="{(sx1 + sx2) / 2:.1f}" y="{cy_mid + 3:.1f}" fill="{seg_text_color}" '
                     f'text-anchor="middle" font-size="9">{html.escape(inline_text)}</text>'
                 )
-            else:
-                overflow_parts.append(f"{seg_status}: {seg_time}")
+            drawn.append((pieces, f"{seg_status} {seg_time}", color))
             bar_end_x = sx2
 
         svg.append(
             f'<text x="{margin_left - 10:.1f}" y="{cy_mid + 3:.1f}" class="qs-muted-text" text-anchor="end">'
             f"{html.escape(left_label)}</text>"
         )
-        outside_prefix = f"{' - '.join(overflow_parts)}  " if overflow_parts else ""
+        # the outcome goes right after the bar, and the "STATUS time" of every segment follows it,
+        # dimmed and in the color of its status; each one lights up when the pointer is over its segment
+        outside_x = bar_end_x + 6
         svg.append(
-            f'<text x="{bar_end_x + 6:.1f}" y="{cy_mid + 3:.1f}" class="qs-fg-text" text-anchor="start">'
-            f'{html.escape(outside_prefix)}<tspan fill="{outcome_color}" font-weight="bold">'
-            f"{html.escape(outcome_text)}</tspan></text>"
+            f'<text x="{outside_x:.1f}" y="{cy_mid + 3:.1f}" class="qs-fg-text" text-anchor="start">'
+            f'<tspan fill="{outcome_color}" font-weight="bold">{html.escape(outcome_text)}</tspan></text>'
         )
+        outside_x += len(outcome_text) * OUTSIDE_CHAR_WIDTH + OUTSIDE_GAP
+        for pieces, outside_time, color in drawn:
+            svg.append('<g class="qs-seg-g">')
+            svg.extend(pieces)
+            if outside_time:
+                svg.append(
+                    f'<text x="{outside_x:.1f}" y="{cy_mid + 3:.1f}" class="qs-out-time" fill="{color}" '
+                    f'text-anchor="start">{html.escape(outside_time)}</text>'
+                )
+                outside_x += len(outside_time) * OUTSIDE_CHAR_WIDTH + OUTSIDE_GAP
+            svg.append("</g>")
         svg.append("</g>")
 
     # --- hover cursor: thin vertical bar plus a label with the time under the pointer ---
@@ -518,7 +561,48 @@ def _detail_rows(pairs):
     )
 
 
-def build_job_details(jobs):
+def _event_rows(job):
+    """Every status change of a job as (time, status, time spent in it), oldest first.
+
+    Unlike `job["points"]`, a status that shows up twice keeps both rows, because here the point
+    is to read the job's history as it happened. The time spent is the gap to the next change;
+    the last row has none once the job is finished, and counts up to now (marked) while it is not.
+    """
+    events = sorted(job["status_events"], key=lambda e: e[0])
+    if "QUEUED" not in {st for _, st in events} and job["created"]:
+        # Filler jobs don't have QUEUED event
+        events.insert(0, (job["created"], "QUEUED"))
+    now = timezone.now()
+    rows = []
+    for i, (ts, status) in enumerate(events):
+        if i + 1 < len(events):
+            spent = fmt_dur((events[i + 1][0] - ts).total_seconds())
+        elif job["status"] in Job.TERMINAL_STATUSES:
+            spent = "-"
+        else:
+            spent = f"{fmt_dur(max((now - ts).total_seconds(), 0))} so far"
+        rows.append((fmt_dt(ts), status, spent))
+    return rows
+
+
+def _events_table(job):
+    """The job's status changes as a small table: when, which status, how long it stayed in it."""
+    rows = _event_rows(job)
+    if not rows:
+        return '<div class="qs-detail-row">No status events.</div>'
+    body = "".join(
+        f"<tr><td>{html.escape(when)}</td>"
+        f'<td><span class="qs-event-status" data-status="{html.escape(status)}">{html.escape(status)}</span></td>'
+        f"<td>{html.escape(spent)}</td></tr>"
+        for when, status, spent in rows
+    )
+    return (
+        '<table class="qs-events"><thead><tr><th>Time</th><th>Status</th><th>Time in status</th></tr></thead>'
+        f"<tbody>{body}</tbody></table>"
+    )
+
+
+def build_job_details(jobs, with_timeline_button=True):
     """Build one hidden details panel per job, shown by `job_timeline.js` on click.
 
     Starts with a placeholder panel (visible until a job row is clicked) plus one panel per job,
@@ -529,6 +613,11 @@ def build_job_details(jobs):
         "Click a job in the chart to see its details.</div>"
     ]
     for job in jobs:
+        # the same page again, centered on this job: its 10 neighbours on each side
+        timeline_url = f"{reverse('admin:job_timeline_view')}?around={job['id']}"
+        timeline_button = (
+            f'<a class="qs-focus-btn" href="{html.escape(timeline_url)}">Timeline</a>' if with_timeline_button else ""
+        )
         main_rows = _detail_rows(
             [
                 ("id", job["id"]),
@@ -551,6 +640,8 @@ def build_job_details(jobs):
             f'<div class="qs-job-details" data-job-id="{html.escape(job["id"])}">'
             f"<h3>Job</h3>{main_rows}"
             f"<h3>Fleets</h3>{fleets_rows}"
+            f"<h3>Events</h3>{_events_table(job)}"
+            f"{timeline_button}"
             "</div>"
         )
     return "".join(panels)
@@ -572,7 +663,7 @@ def build_runner_filter_bar(runners):
     return "".join(buttons)
 
 
-def render_job_timeline(jobs_qs):
+def render_job_timeline(jobs_qs, focus_id=None, window=None):
     """Build the full template context for the Job Timeline admin page.
 
     `jobs_qs` must be non-empty; the empty-selection case is the caller's responsibility
@@ -580,7 +671,7 @@ def render_job_timeline(jobs_qs):
     """
     jobs = [compute_timeline(j) for j in _jobs_from_queryset(jobs_qs)]
     overlaps = find_overlaps(jobs)
-    svg, t_min, t_max, profiles = build_svg(jobs, overlaps)
+    svg, t_min, t_max, profiles = build_svg(jobs, overlaps, focus_id, window)
     runners = sorted({j["runner"] for j in jobs})
     return {
         "timeline_jobs_count": len(jobs),
@@ -589,5 +680,5 @@ def render_job_timeline(jobs_qs):
         "timeline_legend": mark_safe(build_legend()),
         "timeline_filter_bar": mark_safe(build_filter_bar(profiles)),
         "timeline_runner_filter_bar": mark_safe(build_runner_filter_bar(runners)),
-        "timeline_job_details": mark_safe(build_job_details(jobs)),
+        "timeline_job_details": mark_safe(build_job_details(jobs, with_timeline_button=focus_id is None)),
     }

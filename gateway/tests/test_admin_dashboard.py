@@ -93,8 +93,8 @@ def test_app_index_shows_model_list_not_the_home_dashboard():
 
 
 @pytest.mark.django_db
-def test_index_renders_the_recent_fleets_jobs_timeline():
-    """The home dashboard embeds the last 20 fleets jobs' timeline, Ray jobs left out."""
+def test_index_renders_the_latest_jobs_timeline():
+    """The home dashboard embeds the timeline of the newest job, which shows the newest 20 jobs."""
     user = User.objects.create_superuser(username="admin", password="x", email="a@a.com")
     author = User.objects.create_user(username="author", password="x")
     fleets_job = Job.objects.create(author=author, program=None, status=Job.SUCCEEDED, runner=Program.FLEETS)
@@ -106,9 +106,9 @@ def test_index_renders_the_recent_fleets_jobs_timeline():
 
     body = response.content.decode()
     assert response.status_code == 200
-    assert "Recent fleets jobs timeline" in body
+    assert "Latest jobs timeline" in body
     assert str(fleets_job.id)[:8] in body
-    assert "No fleets jobs yet" not in body
+    assert "No jobs yet" not in body
 
 
 @pytest.mark.django_db
@@ -148,15 +148,13 @@ def test_dashboard_stats_exclude_filler_jobs():
 
 
 @pytest.mark.django_db
-def test_index_shows_a_placeholder_when_there_are_no_fleets_jobs():
-    """A Ray-only (or empty) database shouldn't try to render a timeline with no fleets jobs."""
+def test_index_shows_a_placeholder_when_there_are_no_jobs():
+    """An empty database shouldn't try to render a timeline with no jobs."""
     user = User.objects.create_superuser(username="admin", password="x", email="a@a.com")
-    author = User.objects.create_user(username="author", password="x")
-    Job.objects.create(author=author, program=None, status=Job.SUCCEEDED, runner=Program.RAY)
 
     client = Client()
     client.force_login(user)
     response = client.get("/backoffice/")
 
     assert response.status_code == 200
-    assert "No fleets jobs yet" in response.content.decode()
+    assert "No jobs yet" in response.content.decode()

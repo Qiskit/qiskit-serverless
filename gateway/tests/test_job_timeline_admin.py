@@ -170,7 +170,7 @@ def test_render_job_timeline_extends_an_unfinished_job_up_to_now():
 
 
 @pytest.mark.django_db
-def test_render_job_timeline_shows_status_and_time_outside_when_the_segment_is_too_narrow():
+def test_render_job_timeline_lists_every_segment_after_the_bar_dimmed_in_its_status_color():
     base_a = timezone.now().replace(microsecond=0)
     base_b = base_a + timedelta(hours=10)
     job_a = _job_with_events(base=base_a)
@@ -179,12 +179,28 @@ def test_render_job_timeline_shows_status_and_time_outside_when_the_segment_is_t
     context = render_job_timeline(Job.objects.filter(pk__in=[job_a.pk, job_b.pk]).prefetch_related("job_events"))
 
     svg = context["timeline_svg"]
-    # each job's ~46s/48s segments are a tiny sliver of a ten-hour chart, too narrow to carry
-    # their own label, so the status and duration move outside the bar instead
-    assert "PENDING: 46s" in svg
-    assert "RUNNING: 48s" in svg
-    assert ">PENDING 46s<" not in svg
-    assert ">RUNNING 48s<" not in svg
+    # each job's ~46s/48s segments are a tiny sliver of a ten-hour chart: not even the time alone
+    # fits inside, so the bar says nothing and the summary after it carries the status name
+    assert re.search(r'class="qs-out-time" fill="#[0-9a-fA-F]{6}"[^>]*>PENDING 46s<', svg)
+    assert re.search(r'class="qs-out-time"[^>]*>RUNNING 48s<', svg)
+    # the outcome comes first, right after the bar, and the times follow it
+    assert svg.index(">SUCCEEDED<") < svg.index(">PENDING 46s<")
+
+
+@pytest.mark.django_db
+def test_render_job_timeline_keeps_the_time_after_the_bar_when_it_fits_inside_the_segment():
+    base_a = timezone.now().replace(microsecond=0)
+    job_a = _job_with_events(base=base_a)
+    job_b = _job_with_events(base=base_a + timedelta(minutes=30))
+
+    context = render_job_timeline(Job.objects.filter(pk__in=[job_a.pk, job_b.pk]).prefetch_related("job_events"))
+
+    svg = context["timeline_svg"]
+    # about 50px of chart per 46s segment: "PENDING 46s" needs 63, "46s" alone needs 20, so only the
+    # time goes inside, and the full "PENDING 46s" is still listed after the bar
+    assert ">PENDING 46s<" in svg
+    assert re.search(r'class="qs-out-time"[^>]*>PENDING 46s<', svg)
+    assert re.search(r'fill="#[0-9a-fA-F]{6}" text-anchor="middle" font-size="9">46s<', svg)
 
 
 @pytest.mark.django_db
@@ -348,3 +364,124 @@ def test_render_job_timeline_details_say_when_a_job_is_filler():
         '<span class="qs-detail-label">filler</span><span class="qs-detail-value">yes</span>'
         in context["timeline_job_details"]
     )
+
+
+@pytest.mark.django_db
+def test_render_job_timeline_details_list_each_status_change_with_its_time_in_status():
+    job = _job_with_events()
+
+    context = render_job_timeline(Job.objects.filter(pk=job.pk).select_related("author").prefetch_related("job_events"))
+
+    details = context["timeline_job_details"]
+    assert '<table class="qs-events">' in details
+    # QUEUED -> PENDING took 5s, PENDING -> RUNNING 46s, RUNNING -> SUCCEEDED 48s
+    assert re.findall(r"<td>([\d]+s|-)</td></tr>", details) == ["5s", "46s", "48s", "-"]
+    for status in ("QUEUED", "PENDING", "RUNNING", "SUCCEEDED"):
+        assert f'data-status="{status}"' in details
+
+
+@pytest.mark.django_db
+def test_job_timeline_around_a_job_shows_ten_jobs_before_and_after_it(client):
+    base = timezone.now().replace(microsecond=0)
+    jobs = [_job_with_events(base=base + timedelta(minutes=i)) for i in range(25)]
+    for i, job in enumerate(jobs):
+        Job.objects.filter(pk=job.pk).update(created=base + timedelta(minutes=i))
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    page = client.get(reverse("admin:job_timeline_view") + f"?around={jobs[12].pk}")
+
+    assert page.status_code == 200
+    content = page.content.decode()
+    assert "21 jobs" in content
+    assert f'data-selected-job="{jobs[12].pk}"' in content
+    assert f'data-job-id="{jobs[2].pk}"' in content and f'data-job-id="{jobs[22].pk}"' in content
+    assert f'data-job-id="{jobs[1].pk}"' not in content and f'data-job-id="{jobs[23].pk}"' not in content
+
+
+@pytest.mark.django_db
+def test_job_timeline_around_a_job_highlights_it_and_a_click_on_another_job_travels_there(client):
+    job = _job_with_events()
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get(reverse("admin:job_timeline_view") + f"?around={job.pk}").content.decode()
+
+    assert content.count('class="qs-focus-band"') == 1
+    # clicking is what moves to another job, so the details panel has no Timeline button
+    assert "qs-focus-btn" not in content
+    assert 'data-around="1"' in content
+    assert f'data-nav-base="{reverse("admin:job_timeline_view")}"' in content
+
+
+@pytest.mark.django_db
+def test_job_timeline_of_a_selection_keeps_the_timeline_button_in_each_job(client):
+    job = _job_with_events()
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get(reverse("admin:job_timeline_view") + f"?ids={job.pk}").content.decode()
+
+    assert f'href="{reverse("admin:job_timeline_view")}?around={job.pk}"' in content
+    assert 'data-around="1"' not in content
+
+
+def _numbered_jobs(count):
+    """`count` jobs created a minute apart, oldest first."""
+    base = timezone.now().replace(microsecond=0) - timedelta(days=1)
+    jobs = [_job_with_events(base=base + timedelta(minutes=i)) for i in range(count)]
+    for i, job in enumerate(jobs):
+        Job.objects.filter(pk=job.pk).update(
+            created=base + timedelta(minutes=i), updated=base + timedelta(minutes=i + 2)
+        )
+    return jobs
+
+
+@pytest.mark.django_db
+def test_job_timeline_of_the_newest_job_fills_the_missing_side_so_the_total_stays_twenty(client):
+    jobs = _numbered_jobs(30)
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get(reverse("admin:job_timeline_view") + f"?around={jobs[-1].pk}").content.decode()
+
+    assert "21 jobs" in content  # the newest job and the 20 before it
+    assert f'data-job-id="{jobs[9].pk}"' in content and f'data-job-id="{jobs[8].pk}"' not in content
+    assert "before=20&amp;after=10" in content  # the link that loads 10 earlier jobs
+    assert "Load 10 later jobs" not in content  # there is nothing after the newest job
+
+
+@pytest.mark.django_db
+def test_job_timeline_keeps_the_expanded_counts_when_a_click_travels_to_another_job(client):
+    jobs = _numbered_jobs(30)
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get(
+        reverse("admin:job_timeline_view") + f"?around={jobs[15].pk}&before=14&after=3"
+    ).content.decode()
+
+    assert 'data-nav-query="before=14&amp;after=3"' in content
+    assert "18 jobs" in content
+
+
+@pytest.mark.django_db
+def test_job_timeline_window_shows_the_jobs_alive_around_the_start_and_cuts_the_rest(client):
+    jobs = _numbered_jobs(3)
+    far = _job_with_events(base=timezone.now().replace(microsecond=0) - timedelta(hours=1))
+    Job.objects.filter(pk=far.pk).update(
+        created=jobs[1].created + timedelta(hours=5), updated=jobs[1].created + timedelta(hours=5, minutes=2)
+    )
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get(reverse("admin:job_timeline_view") + f"?around={jobs[1].pk}&window=6h").content.decode()
+
+    assert all(f'data-job-id="{job.pk}"' in content for job in jobs)
+    assert f'data-job-id="{far.pk}"' not in content  # 5 hours later is outside +-3 hours
+
+
+@pytest.mark.django_db
+def test_home_timeline_is_focused_on_the_newest_job_and_a_click_travels_to_it(client):
+    jobs = _numbered_jobs(5)
+    client.force_login(User.objects.create_superuser(username="admin", password="x", email="a@b.c"))
+
+    content = client.get("/backoffice/").content.decode()
+
+    assert f'data-selected-job="{jobs[-1].pk}"' in content
+    assert 'data-around="1"' in content
+    assert content.count('class="qs-focus-band"') == 1

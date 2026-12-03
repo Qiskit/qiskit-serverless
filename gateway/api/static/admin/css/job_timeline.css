@@ -50,6 +50,7 @@ html[data-theme="dark"] .qs-timeline {
   cursor: pointer;
   font-size: 12px;
 }
+.qs-timeline a.filter-btn { display: inline-block; text-decoration: none; }
 .qs-timeline .filter-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
 .qs-timeline .qs-chart-wrap {
   overflow: auto;
@@ -62,6 +63,35 @@ html[data-theme="dark"] .qs-timeline {
 .qs-timeline .job-row { transition: opacity 0.15s; cursor: pointer; }
 .qs-timeline .job-row.is-selected rect { stroke: #60a5fa; stroke-width: 2; }
 .qs-timeline .job-row.qs-hidden { display: none; }
+.qs-timeline #timeline-svg .job-row.is-selected text { font-weight: 700; }
+/* a time that did not fit inside its segment is drawn after the bar, dimmed; the pointer over the
+   segment (or over the time itself) lights it up */
+.qs-timeline #timeline-svg .qs-out-time { opacity: 0.45; }
+.qs-timeline #timeline-svg .qs-seg-g:hover .qs-out-time { opacity: 1; font-weight: 700; }
+.qs-timeline .qs-focus-band { fill: #3b82f6; fill-opacity: 0.22; stroke: #3b82f6; stroke-width: 1; }
+.qs-timeline a.qs-more {
+  display: block;
+  margin: 8px 0;
+  padding: 6px 12px;
+  border: 1px dashed var(--qs-border);
+  border-radius: 6px;
+  color: var(--qs-muted);
+  font-size: 12px;
+  text-align: center;
+  text-decoration: none;
+}
+.qs-timeline a.qs-more:hover { border-color: #3b82f6; color: #3b82f6; }
+.qs-timeline .qs-focus-btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 14px;
+  border: 1px solid #3b82f6;
+  border-radius: 6px;
+  color: #3b82f6;
+  font-size: 13px;
+  text-decoration: none;
+}
+.qs-timeline .qs-focus-btn:hover { background: #3b82f6; color: #fff; }
 
 /* Neutral chart elements (background, gridlines, headings, muted labels): themed like the rest
    of the page. Status colors stay off this list on purpose (see the note at the top of this
@@ -132,6 +162,19 @@ html[data-theme="dark"] .qs-timeline {
 }
 .qs-timeline .qs-job-details h3:first-child { margin-top: 0; }
 .qs-timeline .qs-detail-row { display: flex; gap: 8px; padding: 2px 0; font-size: 13px; }
+.qs-timeline .qs-events { border-collapse: collapse; font-size: 13px; }
+.qs-timeline .qs-events th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--qs-muted);
+  padding: 2px 24px 2px 0;
+}
+.qs-timeline .qs-events td {
+  padding: 2px 24px 2px 0;
+  font-family: ui-monospace, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--qs-fg);
+}
 .qs-timeline .qs-detail-label { width: 140px; flex-shrink: 0; color: var(--qs-muted); }
 .qs-timeline .qs-detail-value {
   color: var(--qs-fg);

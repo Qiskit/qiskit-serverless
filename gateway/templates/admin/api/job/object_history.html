@@ -13,6 +13,7 @@
     <a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">{% translate "Edit Job" %}</a>
     <a href="{% url 'admin:job_events_view' object.pk %}">{% translate "Events" %}</a>
     <a href="{% url 'admin:job_files_view' object.pk %}">{% translate "Storage Files" %}</a>
+    <a href="{% url 'admin:job_timeline_view' %}?around={{ object.pk }}">{% translate "Timeline" %}</a>
     <a class="active">{% translate "History" %}</a>
 </div>
 {% include "admin/api/job/_job_subtitle.html" with job_instance=object %}

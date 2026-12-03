@@ -28,6 +28,14 @@ from api.domain.arguments_schema import (
     check_uploaded_schema_in_isolation,
 )
 from api.domain.job_timeline import render_job_timeline
+from api.domain.timeline_scope import (
+    NEIGHBOUR_DEFAULT,
+    NEIGHBOUR_MAX,
+    NEIGHBOUR_STEP,
+    WINDOW_LABELS,
+    neighbour_scope,
+    window_scope,
+)
 from api.domain.exceptions.invalid_arguments_exception import InvalidArgumentsException
 from api.use_cases.programs.upload import no_ce_project_message
 from api.use_cases.programs.validate_arguments import validate_arguments
@@ -885,14 +893,35 @@ class JobAdmin(admin.ModelAdmin):
         return redirect(reverse("admin:api_job_change", args=[job.pk]))
 
     def job_timeline_view(self, request):
-        """Gantt/concurrency timeline for the jobs selected in the changelist."""
-        raw_ids = [v for v in request.GET.get("ids", "").split(",") if v]
-        id_list = []
-        for raw_id in raw_ids:
+        """Gantt/concurrency timeline: the jobs selected in the changelist, or the surroundings of one job."""
+        selected_id = None
+        scope = None
+        window = None
+        before = after = NEIGHBOUR_DEFAULT
+        around = request.GET.get("around")
+        if around:
             try:
-                id_list.append(uuid.UUID(raw_id))
+                selected_id = uuid.UUID(around)
             except ValueError:
-                continue
+                selected_id = None
+            if selected_id:
+                window = request.GET.get("window")
+                before = self._count_param(request, "before")
+                after = self._count_param(request, "after")
+                if window in WINDOW_LABELS:
+                    scope = window_scope(selected_id, window)
+                else:
+                    window = None
+                    scope = neighbour_scope(selected_id, before, after)
+            id_list = scope.job_ids if scope else []
+        else:
+            raw_ids = [v for v in request.GET.get("ids", "").split(",") if v]
+            id_list = []
+            for raw_id in raw_ids:
+                try:
+                    id_list.append(uuid.UUID(raw_id))
+                except ValueError:
+                    continue
         # one single query: the rendering iterates the jobs again, and re-running the queryset
         # could come back empty (deleted in between) and break the rendering half way through
         jobs = list(Job.objects.filter(id__in=id_list).select_related("author").prefetch_related("job_events"))
@@ -900,13 +929,70 @@ class JobAdmin(admin.ModelAdmin):
             messages.error(request, "No jobs selected for the timeline.")
             return redirect(reverse("admin:api_job_changelist"))
 
+        around_context = {}
+        window_bounds = None
+        if scope is not None:
+            if scope.window_total:
+                messages.warning(
+                    request,
+                    f"The window holds {scope.window_total} jobs, showing the {len(id_list)} closest to this one.",
+                )
+            if scope.window_start is not None:
+                window_bounds = (scope.window_start, scope.window_end)
+            around_context = self._around_context(selected_id, window, before, after, scope)
+
         context = {
             **self.admin_site.each_context(request),
-            **render_job_timeline(jobs),
+            **render_job_timeline(jobs, focus_id=str(selected_id) if selected_id else None, window=window_bounds),
+            **around_context,
+            "timeline_selected_id": str(selected_id) if selected_id else "",
             "opts": self.model._meta,
             "app_label": self.model._meta.app_label,
         }
         return render(request, "admin/api/job/timeline.html", context)
+
+    @staticmethod
+    def _count_param(request, name):
+        """A neighbour count from the query string, kept inside 0..NEIGHBOUR_MAX."""
+        try:
+            return min(max(int(request.GET.get(name, NEIGHBOUR_DEFAULT)), 0), NEIGHBOUR_MAX)
+        except ValueError:
+            return NEIGHBOUR_DEFAULT
+
+    @staticmethod
+    def _timeline_url(job_id, before, after, window):
+        """URL of a job's own timeline. The counts travel even with a window, so coming back keeps them."""
+        params = {"around": job_id, "before": before, "after": after}
+        if window:
+            params["window"] = window
+        return f"{reverse('admin:job_timeline_view')}?{urlencode(params)}"
+
+    def _around_context(self, job_id, window, before, after, scope):
+        """What the page needs besides the chart when it shows one job's surroundings."""
+        views = [{"label": "Neighbours", "url": self._timeline_url(job_id, before, after, None), "active": not window}]
+        for key, label in WINDOW_LABELS.items():
+            views.append(
+                {"label": label, "url": self._timeline_url(job_id, before, after, key), "active": window == key}
+            )
+        more_before_url = more_after_url = ""
+        if not window:
+            if scope.more_before and before < NEIGHBOUR_MAX:
+                more_before_url = self._timeline_url(job_id, min(before + NEIGHBOUR_STEP, NEIGHBOUR_MAX), after, None)
+            if scope.more_after and after < NEIGHBOUR_MAX:
+                more_after_url = self._timeline_url(job_id, before, min(after + NEIGHBOUR_STEP, NEIGHBOUR_MAX), None)
+        # what a click on another job carries over to that job's own timeline
+        carried = {"before": before, "after": after}
+        if window:
+            carried["window"] = window
+        return {
+            "timeline_around": True,
+            "timeline_nav_base": reverse("admin:job_timeline_view"),
+            "timeline_views": views,
+            "timeline_more_before_url": more_before_url,
+            "timeline_more_after_url": more_after_url,
+            "timeline_more_step": NEIGHBOUR_STEP,
+            "timeline_nav_query": urlencode(carried),
+        }
 
     def job_files_view(self, request, job_id):
         """Dedicated page listing all storage files for a job."""
@@ -1133,18 +1219,29 @@ class JobEventAdmin(admin.ModelAdmin):
 class QiskitAdminSite(admin.AdminSite):
     """AdminSite subclass that injects dashboard stats into the index view."""
 
+    @staticmethod
+    def _latest_job_timeline():
+        """The timeline of the newest job, the same page a job's own "Timeline" opens, so with the
+        newest job focused it shows the newest 20 jobs. A click on any job travels to that job's page."""
+        latest_id = Job.objects.order_by("-created", "-id").values_list("id", flat=True).first()
+        if latest_id is None:
+            return {}
+        scope = neighbour_scope(latest_id, NEIGHBOUR_DEFAULT, NEIGHBOUR_DEFAULT)
+        jobs = list(Job.objects.filter(id__in=scope.job_ids).select_related("author").prefetch_related("job_events"))
+        return {
+            **render_job_timeline(jobs, focus_id=str(latest_id)),
+            "timeline_around": True,
+            "timeline_nav_base": reverse("admin:job_timeline_view"),
+            "timeline_nav_query": urlencode({"before": NEIGHBOUR_DEFAULT, "after": NEIGHBOUR_DEFAULT}),
+            "timeline_selected_id": str(latest_id),
+        }
+
     def index(self, request, extra_context=None):
         extra_context = extra_context or {}
         extra_context["dashboard_stats"] = get_dashboard_stats()
         timeline_context = cache.get(RECENT_TIMELINE_CACHE_KEY)
         if timeline_context is None:
-            recent_jobs = list(
-                Job.objects.filter(runner=Program.FLEETS)
-                .select_related("author")
-                .prefetch_related("job_events")
-                .order_by("-created")[:20]
-            )
-            timeline_context = render_job_timeline(recent_jobs) if recent_jobs else {}
+            timeline_context = self._latest_job_timeline()
             cache.set(RECENT_TIMELINE_CACHE_KEY, timeline_context, RECENT_TIMELINE_CACHE_TTL_SECONDS)
         extra_context.update(timeline_context)
         return super().index(request, extra_context)

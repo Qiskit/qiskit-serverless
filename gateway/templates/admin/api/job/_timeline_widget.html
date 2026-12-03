@@ -1,10 +1,13 @@
 {% load i18n %}
-<div class="qs-timeline">
+<div class="qs-timeline" data-selected-job="{{ timeline_selected_id }}"{% if timeline_around %} data-around="1" data-nav-base="{{ timeline_nav_base }}" data-nav-query="{{ timeline_nav_query }}"{% endif %}>
 <div class="qs-meta">{{ timeline_jobs_count }} jobs &middot; range {{ timeline_range }}</div>
 <div class="qs-legend">{{ timeline_legend }}</div>
 <div class="qs-filters"><span>{% translate "Runner:" %} </span>{{ timeline_runner_filter_bar }}</div>
 <div class="qs-filters"><span>{% translate "Compute profile:" %} </span>{{ timeline_filter_bar }}</div>
+{% if timeline_views %}<div class="qs-filters"><span>{% translate "Show:" %} </span>{% for v in timeline_views %}<a class="filter-btn{% if v.active %} active{% endif %}" href="{{ v.url }}">{{ v.label }}</a>{% endfor %}</div>{% endif %}
+{% if timeline_more_before_url %}<a class="qs-more" href="{{ timeline_more_before_url }}">&#9650; {% blocktranslate with step=timeline_more_step %}Load {{ step }} earlier jobs{% endblocktranslate %}</a>{% endif %}
 <div class="qs-chart-wrap">{{ timeline_svg }}</div>
+{% if timeline_more_after_url %}<a class="qs-more" href="{{ timeline_more_after_url }}">&#9660; {% blocktranslate with step=timeline_more_step %}Load {{ step }} later jobs{% endblocktranslate %}</a>{% endif %}
 <h3>{% translate "Job details" %}</h3>
 <div class="qs-job-details-wrap">{{ timeline_job_details }}</div>
 </div>

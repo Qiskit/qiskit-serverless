@@ -26,6 +26,7 @@
     <a href="{% url opts|admin_urlname:'change' job.id|admin_urlquote %}">{% translate "Edit Job" %}</a>
     <a href="{% url 'admin:job_events_view' job.id %}">{% translate "Events" %}</a>
     <a class="active">{% translate "Storage Files" %}</a>
+    <a href="{% url 'admin:job_timeline_view' %}?around={{ job.id }}">{% translate "Timeline" %}</a>
     <a href="{% url opts|admin_urlname:'history' job.id|admin_urlquote %}">{% translate "History" %}</a>
 </div>
 {% include "admin/api/job/_job_subtitle.html" with job_instance=job %}
