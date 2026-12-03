@@ -353,8 +353,10 @@ and <code class="docutils literal notranslate"><span class="pre">tox</span></cod
 <p>From the repository root:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. Build the fleets runtime base image. The fleet-worker is FROM</span>
 <span class="c1">#    fleet-node:latest, and `compose up --build` does not build a</span>
-<span class="c1">#    FROM-referenced base, so it must be built first.</span>
-make<span class="w"> </span>build-fleet-node
+<span class="c1">#    FROM-referenced base, so it must be built first. This builds the CPU</span>
+<span class="c1">#    runtime; `make build-fleet-node` builds the published GPU image, which</span>
+<span class="c1">#    the tests do not need and which has no arm64 build.</span>
+make<span class="w"> </span>build-fleet-node-local
 
 <span class="c1"># 2. Build and start the stack (gateway, scheduler, postgres, MinIO, fleet-worker)</span>
 docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose-fleets-test.yaml<span class="w"> </span>up<span class="w"> </span>--build<span class="w"> </span>-d
