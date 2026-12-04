@@ -137,6 +137,13 @@ class QiskitFunction:  # pylint: disable=too-many-instance-attributes
         working_dir: directory where entrypoint file is located (max size 50MB)
         description: description of a program
         version: version of a program
+        tags: list of tags associated with the function
+        raw_data: raw dictionary representation of the function returned by the API
+        image: custom Docker image name for running the function
+        runner: execution runner for the function (defaults to ``"fleets"``)
+        type: function type, one of ``QiskitFunction.GENERIC``,
+            ``QiskitFunction.APPLICATION``, or ``QiskitFunction.CIRCUIT``
+            (defaults to ``QiskitFunction.GENERIC``)
         sizes_map: the function's ``{size_label: compute_profile}`` t-shirt size catalog,
             e.g. ``{"s": "24x120", "m": "16x128"}``. Each value is a ``compute_profile_id``
             string or a ``ComputeProfile`` object from ``client.compute_profile(...)`` (the two
@@ -358,6 +365,13 @@ class RunnableQiskitFunction(QiskitFunction):
 
     def jobs(self, **kwargs):
         """List of jobs created in this function.
+
+        Args:
+            limit (int, optional): Maximum number of jobs to return. Defaults to 10.
+            offset (int, optional): Number of jobs to skip. Defaults to 0.
+            status (str, optional): Filter by job status.
+            created_after (str, optional): Filter jobs created after this timestamp.
+            **kwargs: Additional query parameters forwarded to the jobs service.
 
         Raises:
             QiskitServerlessException: validation exception
