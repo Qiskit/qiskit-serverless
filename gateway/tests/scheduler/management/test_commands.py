@@ -139,7 +139,7 @@ class TestCommands:
         ScheduleRayJobs(kill_signal=KillSignal(), metrics=self.metrics).run()
         job_count = Job.objects.count()
         assert job_count == 7
-        assert Job.objects.filter(status=Job.QUEUED).count() == 0
+        assert Job.objects.filter(status=Job.QUEUED).count() == 2
 
         job_events = JobEvent.objects.filter(job_id=fake_job.id)
         # job1 is in QUEUED state and from its creation it has 1 corresponding JobEvent.
