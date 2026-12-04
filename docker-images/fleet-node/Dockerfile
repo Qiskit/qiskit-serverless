@@ -62,8 +62,8 @@ RUN mkdir /function_user_data /job_user_data /function_provider_data /job_provid
     chown 1000:1000 /function_user_data /job_user_data /function_provider_data /job_provider_data && \
     python${PYTHON_VERSION} -m ensurepip --upgrade && \
     pip install --upgrade --no-cache-dir \
-        "pip>=26.1.2" \
-        "setuptools>=83.0.0"
+        "pip>=26.3" \
+        "setuptools>=84.2.1"
 
 # Install the client into the base stage (plain, no [ray] extra — Fleets does not
 # use Ray) so images built FROM base — custom provider images and the

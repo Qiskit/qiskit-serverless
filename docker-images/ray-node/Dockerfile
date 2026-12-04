@@ -27,8 +27,8 @@ RUN mkdir /data /function_data /function_user_data /job_user_data /function_prov
     chown 1000:1000 /data /function_data /function_user_data /job_user_data /function_provider_data /job_provider_data && \
     python${PYTHON_VERSION} -m ensurepip --upgrade && \
     pip install --upgrade --no-cache-dir \
-        "pip>=24.2" \
-        "setuptools>=80.0.0"
+        "pip>=26.3" \
+        "setuptools>=84.2.1"
 
 # Install latest version of client (at the end for better layer cache usage).
 # Ray is an optional extra of the client; the Ray node needs it, so install [ray].

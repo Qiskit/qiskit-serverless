@@ -56,7 +56,7 @@ COPY gateway/requirements.txt .
 # this same layer (a later layer would still leave it visible to the scanner).
 # No -f on purpose: if Ray moves the file, the build fails instead of shipping the jar.
 RUN python${PYTHON_VERSION} -m ensurepip --upgrade && \
-    python${PYTHON_VERSION} -m pip install --upgrade --no-cache-dir setuptools>=80.0.0 && \
+    python${PYTHON_VERSION} -m pip install --upgrade --no-cache-dir "setuptools>=84.2.1" && \
     python${PYTHON_VERSION} -m pip install -r requirements.txt --no-cache-dir --upgrade && \
     rm /usr/local/lib64/python3.12/site-packages/ray/jars/ray_dist.jar && \
     python${PYTHON_VERSION} -m pip uninstall -y pip
