@@ -130,11 +130,16 @@ class TestCommands:
         fake_job.compute_resource = None
         fake_job.fleet_id = None
 
-        execute_ray_job.return_value = fake_job
+        def _execute_and_succeed(job, *_args, **_kwargs):
+            job.status = Job.SUCCEEDED
+            job.save()
+            return fake_job
+
+        execute_ray_job.side_effect = _execute_and_succeed
         ScheduleRayJobs(kill_signal=KillSignal(), metrics=self.metrics).run()
-        # TODO: mock execute job to change status of job and query for QUEUED jobs  # pylint: disable=fixme
         job_count = Job.objects.count()
         assert job_count == 7
+        assert Job.objects.filter(status=Job.QUEUED).count() == 0
 
         job_events = JobEvent.objects.filter(job_id=fake_job.id)
         # job1 is in QUEUED state and from its creation it has 1 corresponding JobEvent.
