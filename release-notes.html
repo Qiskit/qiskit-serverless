@@ -405,6 +405,13 @@ swallows <code class="docutils literal notranslate"><span class="pre">ImportErro
 hardcoded value, so it always matches the Secret the ExternalSecret creates. It falls back to
 <code class="docutils literal notranslate"><span class="pre">kafka-credentials</span></code> when the value is empty.</p></li>
 </ul>
+<ul class="simple">
+<li><p>Ray 2.61 turns token authentication on by default, which made every job submission from the
+gateway to a Ray cluster fail. The gateway and ray-node images, and the Ray clusters the
+gateway creates, now set <code class="docutils literal notranslate"><span class="pre">RAY_AUTH_MODE=disabled</span></code>, which keeps the behaviour of Ray 2.60
+and earlier. A custom ray-node image used with the Ray runner must not enable token auth
+either.</p></li>
+</ul>
 </section>
 </section>
 <section id="v0-38-1">
