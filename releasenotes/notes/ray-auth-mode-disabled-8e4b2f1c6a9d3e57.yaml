@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Ray 2.61 turns token authentication on by default, which made every job submission from the
+    gateway to a Ray cluster fail. The gateway and ray-node images, and the Ray clusters the
+    gateway creates, now set ``RAY_AUTH_MODE=disabled``, which keeps the behaviour of Ray 2.60
+    and earlier. A custom ray-node image used with the Ray runner must not enable token auth
+    either.
