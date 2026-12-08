@@ -6,7 +6,7 @@ django_prometheus>=2.5.0, <3
 ray[default]>=2.61.0, <3
 # Pinned below 6.1: django-prometheus 2.5.0 (latest as of this writing) caps Django<6.1.
 # Bump the floor once django-prometheus supports Django 6.1.
-Django>=6.0.11, <7
+Django>=6.0.8, <7
 gunicorn>=27.0.1, <28
 requests>=2.34.2, <3
 psycopg2-binary>=2.9.13, <3
