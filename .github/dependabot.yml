@@ -25,6 +25,11 @@ updates:
     groups:
       gateway-dependencies:
         patterns: ["*"]
+    ignore:
+      # django-prometheus 2.5.0 (latest as of this writing) caps Django<6.1, so a bump
+      # past that floor always breaks pip resolution. See gateway/requirements.txt.
+      - dependency-name: "Django"
+        versions: [">=6.1"]
 
   - package-ecosystem: "pip"
     directory: "/tests"
