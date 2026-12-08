@@ -4,7 +4,8 @@ ARG PYTHON_VERSION=3.12
 
 # set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    RAY_AUTH_MODE=disabled
 
 # Install system dependencies and setup Python symlinks
 RUN microdnf update -y && \
