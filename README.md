@@ -70,7 +70,7 @@ For user convenience, this section assumes that users will deploy the infrastruc
        ✔ Container scheduler                             Created                                           0.0s
       Attaching to gateway, public-qiskit-serverless-postgres-1, ray-head, scheduler
       ```
-1. Write your first Qiskit Function following our hello-world example in the [tutorial section](https://qiskit.github.io/qiskit-serverless/getting_started/basic/01_running_program.html).
+1. Write your first Qiskit Function following our hello-world example in the [documentation](https://qiskit.github.io/qiskit-serverless/index.html).
 
    That's all!
 
@@ -101,16 +101,14 @@ For user convenience, this section assumes that users will deploy the infrastruc
       tox -e cluster-deploy
       ```
       The creation process can take some minutes.
-1. Write your first Qiskit Function following our hello-world example in the [tutorial section](https://qiskit.github.io/qiskit-serverless/getting_started/basic/01_running_program.html).
+1. Write your first Qiskit Function following our hello-world example in the [documentation](https://qiskit.github.io/qiskit-serverless/index.html).
 
    That's all!
 
 For more detailed examples and explanations refer to the [Guide](https://qiskit.github.io/qiskit-serverless/index.html):
 
-1. [Getting Started](https://qiskit.github.io/qiskit-serverless/getting_started/index.html#)
-1. [Example Qiskit Functions](https://qiskit.github.io/qiskit-serverless/examples/index.html)
+1. [Getting Started](https://qiskit.github.io/qiskit-serverless/index.html)
 1. [Infrastructure](https://qiskit.github.io/qiskit-serverless/deployment/index.html)
-1. [Migrating from Qiskit Runtime programs](https://qiskit.github.io/qiskit-serverless/migration/index.html)
 
 ----------------------------------------------------------------------------------------------------
 
@@ -130,7 +128,7 @@ For information on how to contribute to this project, please take a look at our 
 
 ### Deprecation Policy
 
-This project is meant to evolve rapidly and, as such, do not follow [Qiskit's deprecation policy](https://github.com/Qiskit/qiskit/blob/main/DEPRECATION.md).  We may occasionally make breaking changes in order to improve the user experience.  When possible, we will keep old interfaces and mark them as deprecated, as long as they can co-exist with the new ones.  Each substantial improvement, breaking change, or deprecation will be documented in release notes.
+This project is meant to evolve rapidly and, as such, do not follow Qiskit's deprecation policy.  We may occasionally make breaking changes in order to improve the user experience.  When possible, we will keep old interfaces and mark them as deprecated, as long as they can co-exist with the new ones.  Each substantial improvement, breaking change, or deprecation will be documented in release notes.
 
 
 ----------------------------------------------------------------------------------------------------
