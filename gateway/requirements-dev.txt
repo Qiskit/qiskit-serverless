@@ -1,4 +1,4 @@
-pylint>=4.1.4
+pylint>=4.1.5
 pytest>=9.2.0
 pytest-django>=4.14.0
 pylint-django>=2.8.0
@@ -6,9 +6,9 @@ pylint-django>=2.8.0
 # the ~= specifier for it.
 black~=26.10
 requests-mock>=1.12.1
-coverage>=7.17.5
+coverage>=7.18.0
 pytest-cov>=7.1.0
 responses>=0.26.3
-tox>=4.67.17
+tox>=4.67.20
 pre-commit>=4.7.0
 import-linter>=2.17

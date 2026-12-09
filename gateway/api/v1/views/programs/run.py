@@ -22,12 +22,12 @@ from api.v1.views.serializer_utils import ComputeProfileSerializer
 from api.domain.function_sizes import normalize_function_size
 from core.domain.authorization.function_access_result import FunctionAccessResult
 from core.domain.crn import Crn
-from core.models import BlockedCloudResource, Job, JobConfig, Program
+from core.models import BlockedCloudResource, BlockedInstance, Job, JobConfig, Program
 
 logger = logging.getLogger("api.api.v1.views.programs.run")
 
 BLOCKED_RESOURCE_WARNING = (
-    "This job was queued, but your account, plan or subscription is blocked. "
+    "This job was queued, but your account, plan, subscription or instance is blocked. "
     "It will not start until the block is lifted."
 )
 
@@ -229,7 +229,9 @@ def run_program(request: Request) -> Response:
             job.id,
             job.program.title,
         )
-    if BlockedCloudResource.blocks(account_id, plan_id, subscription_id, _region(instance)):
+    if BlockedCloudResource.blocks(account_id, plan_id, subscription_id, _region(instance)) or BlockedInstance.blocks(
+        instance
+    ):
         warnings.append(BLOCKED_RESOURCE_WARNING)
     if warnings:
         data["warning"] = " ".join(warnings)
