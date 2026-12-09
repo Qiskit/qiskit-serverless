@@ -371,7 +371,7 @@
 <span class="c1"># The context the gateway tags the STATUS_CHANGE event with on a job it stopped for outliving the</span>
 <span class="c1"># program timeout. The timeout hours are in that event's data, under "timeout_hours".</span>
 <span class="n">PROGRAM_TIMEOUT_STOP_CONTEXT</span> <span class="o">=</span> <span class="s2">"PROGRAM_TIMEOUT_STOP"</span>
-<span class="n">_BACKOFF_SECONDS</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">32</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span>
+<span class="n">_BACKOFF_SECONDS</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span>
 <span class="n">_BACKOFF_JITTER</span> <span class="o">=</span> <span class="mf">0.1</span>
 <span class="n">_RETRY_SECONDS</span> <span class="o">=</span> <span class="mi">300</span>
 <span class="n">_MIN_POLL_INTERVAL_SECONDS</span> <span class="o">=</span> <span class="mi">1</span>
@@ -583,25 +583,49 @@
 
         <span class="k">return</span> <span class="n">error_result</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">result</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cadence</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">maxwait</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Return results of the job.</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_wait_before_result</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cadence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">maxwait</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]):</span>
+<span class="w">        </span><span class="sd">"""Wait for the job to end before :meth:`result` reads it. ``maxwait`` is the deprecated way to set a limit."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">maxwait</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">wait_for_final_state</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span> <span class="n">poll_interval</span><span class="o">=</span><span class="n">cadence</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">"`maxwait` is deprecated and will be removed in a future release. Use `timeout` instead."</span><span class="p">,</span>
+            <span class="ne">DeprecationWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">timeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass either `maxwait` or `timeout`, not both."</span><span class="p">)</span>
+        <span class="n">cadence</span> <span class="o">=</span> <span class="mi">30</span> <span class="k">if</span> <span class="n">cadence</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cadence</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">wait_for_final_state</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">maxwait</span> <span class="o">*</span> <span class="n">cadence</span><span class="p">,</span> <span class="n">poll_interval</span><span class="o">=</span><span class="n">cadence</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">TimeoutError</span><span class="p">:</span>
+            <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">result</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">wait</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">cadence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">maxwait</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the results of the job, waiting first with :meth:`wait_for_final_state` when ``wait`` is set.</span>
+
 <span class="sd">        Args:</span>
-<span class="sd">            wait: flag denoting whether to wait for the</span>
-<span class="sd">                job result to be populated before returning</span>
-<span class="sd">            cadence: time to wait between checking if job has</span>
-<span class="sd">                been terminated</span>
-<span class="sd">            verbose: flag denoting whether to log a heartbeat</span>
-<span class="sd">                while waiting for job result to populate</span>
+<span class="sd">            wait: wait until the job ends before reading the results.</span>
+<span class="sd">            cadence: fixed seconds between status checks instead of the backoff, like ``poll_interval``.</span>
+<span class="sd">            verbose: print the status changes while waiting, like :meth:`wait_for_final_state`.</span>
+<span class="sd">            maxwait: deprecated, use ``timeout``. Waits at most ``maxwait`` times ``cadence`` seconds, then reads the</span>
+<span class="sd">                results anyway.</span>
+<span class="sd">            timeout: seconds to wait. ``None`` waits until the job ends.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TimeoutError: if the job does not end within ``timeout``. The job keeps running.</span>
+<span class="sd">            QiskitServerlessException: if the job ends in ERROR, or a status check fails.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="n">wait</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-                <span class="n">logging</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Waiting for job result."</span><span class="p">)</span>
-            <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">while</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">in_terminal_state</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">maxwait</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">count</span> <span class="o">&lt;</span> <span class="n">maxwait</span><span class="p">):</span>
-                <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">cadence</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-                    <span class="n">logging</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">count</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_wait_before_result</span><span class="p">(</span><span class="n">cadence</span><span class="p">,</span> <span class="n">verbose</span><span class="p">,</span> <span class="n">maxwait</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"ERROR"</span><span class="p">:</span>
             <span class="n">error_message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">error_message</span><span class="p">()</span>
@@ -642,7 +666,7 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Wait until the job is DONE, ERROR or CANCELED, and return that status.</span>
 
-<span class="sd">        By default it checks after 1, 2, 4, 8, 16 and 32 s, then every 60 s, and starts again from 1 s when the</span>
+<span class="sd">        By default it checks after about 1, 2, 4, 8 and 16 s, then about every 30 s, and starts again from 1 s when the</span>
 <span class="sd">        main status changes or the job enters post-processing. A fixed ``poll_interval`` (at least 1 s) replaces</span>
 <span class="sd">        that backoff. Short network errors and 429, 502, 503 or 504 answers are retried.</span>
 
@@ -681,12 +705,7 @@
                 <span class="k">if</span> <span class="n">failing_since</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">failing_since</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
                 <span class="n">give_up</span> <span class="o">=</span> <span class="n">failing_since</span> <span class="o">+</span> <span class="n">_RETRY_SECONDS</span> <span class="k">if</span> <span class="n">deadline</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">deadline</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">is_transient_error</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">give_up</span><span class="p">:</span>
-                    <span class="k">raise</span>
-                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Status check for job </span><span class="si">%s</span><span class="s2"> failed, retrying: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-                    <span class="n">code</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"_code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-                    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_elapsed</span><span class="p">(</span><span class="n">start</span><span class="p">)</span><span class="si">}</span><span class="s2">  status check failed (</span><span class="si">{</span><span class="n">code</span><span class="si">}</span><span class="s2">), retrying"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_raise_unless_transient</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">give_up</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">verbose</span><span class="p">)</span>
                 <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_next_wait</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">give_up</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">))</span>
                 <span class="n">step</span> <span class="o">+=</span> <span class="mi">1</span>
                 <span class="k">continue</span>
@@ -704,6 +723,16 @@
                 <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Job </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> is still </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2"> after </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2"> s."</span><span class="p">)</span>
             <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_next_wait</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">deadline</span><span class="p">,</span> <span class="n">poll_interval</span><span class="p">))</span>
             <span class="n">step</span> <span class="o">+=</span> <span class="mi">1</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_raise_unless_transient</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="n">QiskitServerlessException</span><span class="p">,</span> <span class="n">give_up</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Raise the error unless it is transient and there is time left to retry."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_transient_error</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">give_up</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">error</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Status check for job </span><span class="si">%s</span><span class="s2"> failed, retrying: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">job_id</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_elapsed</span><span class="p">(</span><span class="n">start</span><span class="p">)</span><span class="si">}</span><span class="s2">  status check failed (</span><span class="si">{</span><span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="s1">'_code'</span><span class="p">,</span><span class="w"> </span><span class="kc">None</span><span class="p">)</span><span class="si">}</span><span class="s2">), retrying"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_print_error_message</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Print why the job failed. A failure to fetch it does not change the result of the wait."""</span>
@@ -897,7 +926,7 @@
         <span class="n">wait</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">poll_interval</span><span class="p">),</span> <span class="n">_MIN_POLL_INTERVAL_SECONDS</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">base</span> <span class="o">=</span> <span class="n">_BACKOFF_SECONDS</span><span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">_BACKOFF_SECONDS</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)]</span>
-        <span class="n">wait</span> <span class="o">=</span> <span class="n">base</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">_BACKOFF_JITTER</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">_BACKOFF_JITTER</span><span class="p">)</span>
+        <span class="n">wait</span> <span class="o">=</span> <span class="n">base</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">_BACKOFF_JITTER</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">deadline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">wait</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">wait</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">deadline</span> <span class="o">-</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span> <span class="mi">0</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">wait</span>

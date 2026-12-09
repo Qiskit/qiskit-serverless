@@ -359,8 +359,8 @@
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">provider_logs</span></code>()</p></td>
 <td><p>Returns logs of the job.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">result</span></code>([wait, cadence, verbose, maxwait])</p></td>
-<td><p>Return results of the job. :type wait:  :param wait: flag denoting whether to wait for the              job result to be populated before returning :type cadence:  :param cadence: time to wait between checking if job has                 been terminated :type verbose:  :param verbose: flag denoting whether to log a heartbeat                 while waiting for job result to populate.</p></td>
+<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">result</span></code>([wait, cadence, verbose, maxwait, ...])</p></td>
+<td><p>Return the results of the job, waiting first with <code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_for_final_state()</span></code> when <code class="docutils literal notranslate"><span class="pre">wait</span></code> is set.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">runtime_jobs</span></code>([runtime_session])</p></td>
 <td><p>Returns associated runtime jobs if any.</p></td>

@@ -567,7 +567,7 @@ meas: 2/══════════════╩══╩═
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">job</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>This returns whatever the service holds at that moment, so check <code class="docutils literal notranslate"><span class="pre">job.status()</span></code> and call <code class="docutils literal notranslate"><span class="pre">job.result()</span></code> again once the job has finished. <code class="docutils literal notranslate"><span class="pre">cadence</span></code> and <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> bound how long the default blocking behaviour polls for the result.</p>
+<p>This returns whatever the service holds at that moment, so check <code class="docutils literal notranslate"><span class="pre">job.status()</span></code> and call <code class="docutils literal notranslate"><span class="pre">job.result()</span></code> again once the job has finished. <code class="docutils literal notranslate"><span class="pre">timeout</span></code> bounds how long the default blocking behaviour waits, and raises <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> when it runs out. The job keeps running.</p>
 <p>Check the logs:</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
