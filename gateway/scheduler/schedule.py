@@ -17,7 +17,7 @@ from opentelemetry import trace
 from core.config_key import ConfigKey
 from core.external_call_metrics import FLEET_SUBMIT, observe_operation
 from core.model_managers.job_events import JobEventContext, JobEventOrigin
-from core.models import BlockedCloudResource, Config, Job, JobEvent, Program
+from core.models import Config, Job, JobEvent, Program, blocked_jobs_filter
 from core.domain.exceptions.invalid_job_transition_exception import InvalidJobTransitionException
 from core.services.job_transitions import FleetAppearedError, JobTransitionService
 from core.services.runners import (
@@ -368,7 +368,7 @@ def get_jobs_to_schedule_fair_share(
     # the budget below drops them too, but excluding them here keeps their queued jobs out of the query
     users_at_max_capacity = [author for author, count in running.items() if count >= jobs_per_user]
     queued = Job.objects.filter(status=Job.QUEUED, gpu=gpu, runner=runner).exclude(author__in=users_at_max_capacity)
-    blocked = BlockedCloudResource.blocked_jobs_filter() if runner == Program.FLEETS else None
+    blocked = blocked_jobs_filter() if runner == Program.FLEETS else None
     if blocked is not None:
         # held in QUEUED, and never picked: a picked job would take a slot it cannot use
         queued = queued.exclude(blocked)

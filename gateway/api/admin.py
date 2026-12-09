@@ -41,6 +41,7 @@ from api.use_cases.programs.upload import no_ce_project_message
 from api.use_cases.programs.validate_arguments import validate_arguments
 from core.models import (
     BlockedCloudResource,
+    BlockedInstance,
     CodeEngineProject,
     ComputeProfile,
     Config,
@@ -205,6 +206,16 @@ class BlockedCloudResourceAdmin(admin.ModelAdmin):
     list_display = ["account", "plan", "subscription", "reason", "region", "created", "updated"]
     list_filter = ["reason", "region", "created", "updated"]
     search_fields = ["account", "plan", "subscription"]
+    readonly_fields = ["created", "updated", "id"]
+
+
+@admin.register(BlockedInstance)
+class BlockedInstanceAdmin(admin.ModelAdmin):
+    """BlockedInstanceAdmin."""
+
+    list_display = ["instance_crn", "created", "updated"]
+    list_filter = ["created", "updated"]
+    search_fields = ["instance_crn"]
     readonly_fields = ["created", "updated", "id"]
 
 

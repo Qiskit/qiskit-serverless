@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fleets jobs are now also blocked when their instance exceeds its total allocation. A blocked
+    instance's queued jobs are held until the block is lifted, its pending and running jobs are
+    cancelled, and the run response warns about it, as for a blocked account, plan or subscription.

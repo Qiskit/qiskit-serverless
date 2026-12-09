@@ -172,7 +172,12 @@ def test_a_stopped_job_gets_an_error_event_naming_the_block(cancelled):
     assert event.context == JobEventContext.BLOCKED_RESOURCE_STOP
     assert event.data["code"] == BLOCKED_RESOURCE_ERROR_CODE
     assert "blocked" in event.data["message"]
-    assert event.data["args"] == {"account_id": "acct", "plan_id": "plan", "subscription_id": "sub"}
+    assert event.data["args"] == {
+        "account_id": "acct",
+        "plan_id": "plan",
+        "subscription_id": "sub",
+        "instance_crn": None,
+    }
 
 
 @pytest.mark.parametrize(
