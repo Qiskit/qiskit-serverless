@@ -408,6 +408,14 @@ anyway, as before. <code class="docutils literal notranslate"><span class="pre">
 </section>
 <section id="bug-fixes">
 <span id="release-notes-upcoming-qiskit-serverless-release-bug-fixes"></span><h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ServerlessClient.file_download()</span></code> and the gateway <code class="docutils literal notranslate"><span class="pre">files/download</span></code> endpoint now
+accept a <code class="docutils literal notranslate"><span class="pre">sub_path</span></code> parameter, matching <code class="xref py py-meth docutils literal notranslate"><span class="pre">files()</span></code>,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_upload()</span></code>, and
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_delete()</span></code>. Previously a file stored in a
+sub-directory (for example one written by a job under a job-id folder) could be listed with
+<code class="docutils literal notranslate"><span class="pre">sub_path</span></code> but not downloaded, since the download endpoint had no equivalent parameter.</p></li>
+</ul>
 <ul>
 <li><p>The Fleets selector image now installs <code class="docutils literal notranslate"><span class="pre">openblas-serial</span></code> rather than
 <code class="docutils literal notranslate"><span class="pre">openblas</span></code>, so the <code class="docutils literal notranslate"><span class="pre">sbd-eigensolver</span></code> compiled extension loads. The base

@@ -1214,15 +1214,20 @@
 <span class="w">        </span><span class="sd">"""Returns the list of files available for the provider in the Qiskit Function folder."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_files_client</span><span class="o">.</span><span class="n">provider_list</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">file_download</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">file_download</span><span class="p">(</span>  <span class="c1"># pylint: disable=too-many-positional-arguments</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">file</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">function</span><span class="p">:</span> <span class="n">QiskitFunction</span><span class="p">,</span>
         <span class="n">target_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">download_location</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"./"</span><span class="p">,</span>
+        <span class="n">sub_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Download a file available to the user for the specific Qiskit Function."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_files_client</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">download_location</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">target_name</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Download a file available to the user for the specific Qiskit Function.</span>
+
+<span class="sd">        ``sub_path`` optionally looks up the file in a sub-directory of the function's</span>
+<span class="sd">        folder (e.g. ``"wheels"``).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_files_client</span><span class="o">.</span><span class="n">download</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="n">download_location</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">target_name</span><span class="p">,</span> <span class="n">sub_path</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">provider_file_download</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
