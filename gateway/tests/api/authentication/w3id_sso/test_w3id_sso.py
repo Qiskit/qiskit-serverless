@@ -127,6 +127,18 @@ def test_login_view_starts_flow_when_id_and_secret_configured(client, settings):
     assert response.url.startswith("https://test.login.w3.ibm.com/authorize")
 
 
+def test_login_view_sends_https_redirect_uri_behind_a_tls_proxy(client, settings):
+    """Behind a TLS-terminating proxy the callback url sent to w3id uses https, as registered."""
+    settings.W3ID_SSO_CLIENT_ID = "a-client-id"
+    settings.W3ID_SSO_CLIENT_SECRET = "a-client-secret"
+    settings.OIDC_RP_CLIENT_ID = "a-client-id"
+    settings.OIDC_OP_AUTHORIZATION_ENDPOINT = "https://test.login.w3.ibm.com/authorize"
+
+    response = client.get("/auth/login", HTTP_HOST="gateway.example.com", HTTP_X_FORWARDED_PROTO="https")
+
+    assert "redirect_uri=https%3A%2F%2Fgateway.example.com%2Fauth%2Fcallback" in response.url
+
+
 def test_login_button_hidden_without_secret(client, settings):
     """The backoffice login page hides the SSO button unless id and secret are set."""
     settings.W3ID_SSO_CLIENT_ID = "a-client-id"
