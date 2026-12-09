@@ -212,6 +212,59 @@ class TestDownload:
                 assert written_file.read() == b"hello world"
 
     @patch("qiskit_serverless.core.files.requests.get")
+    @patch("qiskit_serverless.core.files.tqdm")
+    def test_download_with_sub_path_includes_param(self, mock_tqdm, mock_get, files_client, test_function):
+        """download(sub_path=...) includes sub_path in the request params."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status = MagicMock()
+        mock_response.headers = {"content-length": "1024"}
+        mock_response.iter_content = MagicMock(return_value=[b"chunk"])
+        mock_response.__enter__ = MagicMock(return_value=mock_response)
+        mock_response.__exit__ = MagicMock(return_value=False)
+        mock_get.return_value = mock_response
+
+        mock_progress = MagicMock()
+        mock_tqdm.return_value = mock_progress
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("builtins.open", mock_open()):
+                files_client.download(
+                    file="samples.npz",
+                    download_location=temp_dir,
+                    function=test_function,
+                    sub_path="moo_qaoa/job123",
+                )
+
+        call_kwargs = mock_get.call_args[1]
+        assert call_kwargs["params"]["sub_path"] == "moo_qaoa/job123"
+
+    @patch("qiskit_serverless.core.files.requests.get")
+    @patch("qiskit_serverless.core.files.tqdm")
+    def test_download_without_sub_path_omits_param(self, mock_tqdm, mock_get, files_client, test_function):
+        """download() without sub_path does not include it in the request params."""
+        mock_response = MagicMock()
+        mock_response.raise_for_status = MagicMock()
+        mock_response.headers = {"content-length": "1024"}
+        mock_response.iter_content = MagicMock(return_value=[b"chunk"])
+        mock_response.__enter__ = MagicMock(return_value=mock_response)
+        mock_response.__exit__ = MagicMock(return_value=False)
+        mock_get.return_value = mock_response
+
+        mock_progress = MagicMock()
+        mock_tqdm.return_value = mock_progress
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("builtins.open", mock_open()):
+                files_client.download(
+                    file="test.txt",
+                    download_location=temp_dir,
+                    function=test_function,
+                )
+
+        call_kwargs = mock_get.call_args[1]
+        assert "sub_path" not in call_kwargs["params"]
+
+    @patch("qiskit_serverless.core.files.requests.get")
     def test_download_raises_on_http_error(self, mock_get, files_client, test_function):
         """download() raises exception on HTTP error."""
         mock_response = MagicMock()

@@ -180,6 +180,25 @@ class TestFilesDownload:
                     other_user, "my-provider", "my-function", "file.txt", accessible_functions=_no_access()
                 )
 
+        def test_sub_path_is_forwarded_to_storage(self, other_user, function):
+            """sub_path reaches get_public_file_stream, matching list/upload/delete."""
+            stream = (b"data" for _ in range(1))
+            with patch("api.use_cases.files.download.get_file_storage") as mock_factory:
+                mock_storage = MagicMock()
+                mock_storage.get_public_file_stream.return_value = (stream, "text/plain", 4)
+                mock_factory.return_value = mock_storage
+                FilesDownloadUseCase().execute(
+                    other_user,
+                    "my-provider",
+                    "my-function",
+                    "samples.npz",
+                    sub_path="moo_qaoa/job123",
+                    accessible_functions=_read_access(),
+                )
+            mock_storage.get_public_file_stream.assert_called_once_with(
+                file_name="samples.npz", sub_path="moo_qaoa/job123"
+            )
+
 
 class TestFilesUpload:
     class TestLegacy:
