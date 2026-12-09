@@ -204,7 +204,7 @@ class TestBlockedInstance:
     """Events on the instances topic keep BlockedInstance a mirror of the blocked instances."""
 
     def _handle(self, payload: dict) -> None:
-        BlockedAccountEventsService(_TOPIC_REASONS, _INSTANCES_TOPIC).handle(
+        BlockedAccountEventsService({**_TOPIC_REASONS, _INSTANCES_TOPIC: BlockedInstance.TOTAL}).handle(
             payload, "key", "us-east", _INSTANCES_TOPIC
         )
 

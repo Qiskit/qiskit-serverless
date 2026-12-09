@@ -76,8 +76,8 @@ class TestConsumeBlockedAccountEventsEnabled:
         assert kwargs["handler"].__self__.topic_reasons == {
             "quantum.production.blocked-account-plans.v1": "total",
             "quantum.production.blocked-account-plans-non-quantum.v1": "non_quantum",
+            "quantum.production.blocked-instances.v1": "total_instance",
         }
-        assert kwargs["handler"].__self__.instances_topic == "quantum.production.blocked-instances.v1"
 
     def test_consumer_is_built_once_and_reused_by_every_tick(self, settings):
         settings.EVENT_STREAMS_ENABLED = True

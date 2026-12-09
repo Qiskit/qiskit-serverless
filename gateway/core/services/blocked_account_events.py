@@ -30,34 +30,32 @@ class BlockedAccountEventsService:
     # BlockedCloudResource column -> event field
     ACCOUNT_PLAN_SUBSCRIPTION_FIELDS = {"account": "account_id", "plan": "plan_id", "subscription": "subscription_id"}
 
-    def __init__(self, topic_reasons: dict[str, str], instances_topic: str | None = None):
-        """topic_reasons maps each account-plan topic consumed to the reason its blocks are stored under.
-        instances_topic is the topic whose events block or unblock an instance."""
+    def __init__(self, topic_reasons: dict[str, str]):
+        """topic_reasons maps each topic consumed to the reason it blocks for: BlockedInstance.TOTAL for the
+        instances topic, otherwise the reason its BlockedCloudResource rows are stored under."""
         self.topic_reasons = topic_reasons
-        self.instances_topic = instances_topic
 
     def handle(self, payload: dict, key: str | None, region: str, topic: str) -> None:
         """Block or unblock the event's instance, or its account, plan and subscription, as its topic reports.
 
         Raises:
-            InvalidEventError: the event can never be handled, see _handle_instance and
-                _handle_account_plan_subscription.
-        """
-        if topic == self.instances_topic:
-            self._handle_instance(payload, key, region)
-        else:
-            self._handle_account_plan_subscription(payload, key, region, topic)
-
-    def _handle_account_plan_subscription(self, payload: dict, key: str | None, region: str, topic: str) -> None:
-        """Block or unblock the event's account, plan and subscription, for the reason its topic reports, in its
-        region.
-
-        Raises:
-            InvalidEventError: the event can never be handled, see _parse_event, or its topic has no reason.
+            InvalidEventError: the event's topic is not consumed, or the event can never be handled, see
+                _handle_instance and _handle_account_plan_subscription.
         """
         reason = self.topic_reasons.get(topic)
         if reason is None:
             raise InvalidEventError(f"topic {topic} has no blocking reason (key={key})")
+        if reason == BlockedInstance.TOTAL:
+            self._handle_instance(payload, key, region)
+        else:
+            self._handle_account_plan_subscription(payload, key, region, reason)
+
+    def _handle_account_plan_subscription(self, payload: dict, key: str | None, region: str, reason: str) -> None:
+        """Block or unblock the event's account, plan and subscription, for this reason, in its region.
+
+        Raises:
+            InvalidEventError: the event can never be handled, see _parse_event.
+        """
         account_plan_subscription = self._parse_event(payload, key)
         deleted = account_plan_subscription.pop("deleted")
         row = {**account_plan_subscription, "reason": reason, "region": region}

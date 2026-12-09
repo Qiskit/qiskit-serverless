@@ -622,6 +622,9 @@ class BlockedInstance(models.Model):
     carries the region.
     """
 
+    # The reason of the topic that blocks instances; not stored, an instance is only blocked for its total allocation
+    TOTAL = "total_instance"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created = models.DateTimeField(auto_now_add=True, editable=False)
     updated = models.DateTimeField(auto_now=True, null=True)
