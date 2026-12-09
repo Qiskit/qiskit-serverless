@@ -1,4 +1,4 @@
-"""Consume blocked-account-plan events from Kafka."""
+"""Consume blocked-account-plan and blocked-instance events from Kafka."""
 
 import logging
 
@@ -6,7 +6,7 @@ from django.conf import settings
 
 from core.ibm_cloud.event_streams import kafka_consumer
 from core.ibm_cloud.event_streams.kafka_consumer import DrainStats, KafkaRegionalConsumer
-from core.models import BlockedCloudResource
+from core.models import BlockedCloudResource, BlockedInstance
 from core.services.blocked_account_events import BlockedAccountEventsService
 
 from scheduler.kill_signal import KillSignal
@@ -27,11 +27,12 @@ _ERROR_KINDS = {
 }
 
 
-def blocked_accounts_topics(environment: str) -> dict[str, str]:
-    """The topics the blocked-account-plan events are published to, each with the reason its blocks are stored under."""
+def blocked_topics(environment: str) -> dict[str, str]:
+    """The topics the blocked events are published to, each with the reason it blocks for."""
     return {
         f"quantum.{environment}.blocked-account-plans.v1": BlockedCloudResource.TOTAL,
         f"quantum.{environment}.blocked-account-plans-non-quantum.v1": BlockedCloudResource.NON_QUANTUM,
+        f"quantum.{environment}.blocked-instances.v1": BlockedInstance.TOTAL,
     }
 
 
@@ -43,7 +44,7 @@ class ConsumeBlockedAccountEvents(SchedulerTask):
         self.metrics = metrics
         self.consumer: KafkaRegionalConsumer | None = None
         if settings.EVENT_STREAMS_ENABLED:
-            topic_reasons = blocked_accounts_topics(settings.ENVIRONMENT)
+            topic_reasons = blocked_topics(settings.ENVIRONMENT)
             self.consumer = KafkaRegionalConsumer(
                 topics=list(topic_reasons),
                 group_id=f"qiskit-serverless-scheduler-blocked-accounts-{settings.ENVIRONMENT}",

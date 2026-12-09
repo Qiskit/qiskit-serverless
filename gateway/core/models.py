@@ -615,6 +615,50 @@ class BlockedCloudResource(models.Model):
         return reduce(operator.or_, jobs) if jobs else None
 
 
+class BlockedInstance(models.Model):
+    """An instance billing-service blocked for exceeding its total allocation.
+
+    Mirrors the blocked-instances topic. A job matches by its exact instance CRN, which already
+    carries the region.
+    """
+
+    # The reason of the topic that blocks instances; not stored, an instance is only blocked for its total allocation
+    TOTAL = "total_instance"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created = models.DateTimeField(auto_now_add=True, editable=False)
+    updated = models.DateTimeField(auto_now=True, null=True)
+
+    instance_crn = models.CharField(max_length=255, unique=True)
+
+    class Meta:
+        app_label = "api"
+
+    def __str__(self):
+        return f"BlockedInstance({self.instance_crn})"
+
+    @classmethod
+    def blocks(cls, instance_crn: str | None) -> bool:
+        """Whether this instance is blocked. Always False while blocked resources are not enforced."""
+        if instance_crn is None or not Config.get_bool(ConfigKey.BLOCKED_JOBS_STOP_ENABLED):
+            return False
+        return cls.objects.filter(instance_crn=instance_crn).exists()
+
+    @classmethod
+    def blocked_jobs_filter(cls) -> models.Q | None:
+        """A Job filter matching the jobs of a blocked instance, or None when nothing is blocked or not enforced."""
+        if not Config.get_bool(ConfigKey.BLOCKED_JOBS_STOP_ENABLED):
+            return None
+        crns = list(cls.objects.values_list("instance_crn", flat=True))
+        return models.Q(instance_crn__in=crns) if crns else None
+
+
+def blocked_jobs_filter() -> models.Q | None:
+    """A Job filter matching the jobs of a blocked account, plan, subscription or instance, or None when none is."""
+    filters = [q for q in (BlockedCloudResource.blocked_jobs_filter(), BlockedInstance.blocked_jobs_filter()) if q]
+    return reduce(operator.or_, filters) if filters else None
+
+
 class Job(models.Model):
     """Job model."""
 
