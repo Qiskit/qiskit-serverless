@@ -1,4 +1,4 @@
-"""Consume blocked-account-plan events from Kafka."""
+"""Consume blocked-account-plan and blocked-instance events from Kafka."""
 
 import logging
 
@@ -35,6 +35,11 @@ def blocked_accounts_topics(environment: str) -> dict[str, str]:
     }
 
 
+def blocked_instances_topic(environment: str) -> str:
+    """The topic the blocked-instance events are published to."""
+    return f"quantum.{environment}.blocked-instances.v1"
+
+
 class ConsumeBlockedAccountEvents(SchedulerTask):
     """Drain the blocked-account-plan events the regions have queued, within this tick."""
 
@@ -44,10 +49,11 @@ class ConsumeBlockedAccountEvents(SchedulerTask):
         self.consumer: KafkaRegionalConsumer | None = None
         if settings.EVENT_STREAMS_ENABLED:
             topic_reasons = blocked_accounts_topics(settings.ENVIRONMENT)
+            instances_topic = blocked_instances_topic(settings.ENVIRONMENT)
             self.consumer = KafkaRegionalConsumer(
-                topics=list(topic_reasons),
+                topics=[*topic_reasons, instances_topic],
                 group_id=f"qiskit-serverless-scheduler-blocked-accounts-{settings.ENVIRONMENT}",
-                handler=BlockedAccountEventsService(topic_reasons).handle,
+                handler=BlockedAccountEventsService(topic_reasons, instances_topic).handle,
             )
         else:
             logger.info("EVENT_STREAMS_ENABLED is False, blocked-account events will not be consumed")
