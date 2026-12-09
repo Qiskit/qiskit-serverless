@@ -171,6 +171,23 @@ def test_public_file_stream_yields_correct_content(tmp_path, settings, function_
     assert received == file_content
 
 
+def test_public_file_stream_with_sub_path_yields_correct_content(tmp_path, settings, function_without_provider):
+    """get_public_file_stream(sub_path=...) reads the file from that sub-directory."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    storage = get_file_storage(username="user1", function=function_without_provider)
+
+    file_content = b"nested job output"
+    uploaded_file = SimpleUploadedFile("samples.npz", file_content)
+    storage.upload_public_file(uploaded_file, sub_path="moo_qaoa/job123")
+
+    generator, _, file_size = storage.get_public_file_stream("samples.npz", sub_path="moo_qaoa/job123")
+    assert file_size == len(file_content)
+    assert b"".join(generator) == file_content
+
+    # Not visible at the root without the matching sub_path.
+    assert storage.get_public_file_stream("samples.npz") is None
+
+
 def test_private_file_stream_yields_correct_content(tmp_path, settings, function_with_provider):
     """get_private_file_stream yields the exact file bytes across all chunks."""
     settings.MEDIA_ROOT = str(tmp_path)

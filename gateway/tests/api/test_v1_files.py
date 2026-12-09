@@ -256,6 +256,39 @@ class TestFilesApi:
         assert response.status_code == status.HTTP_200_OK
         assert response.streaming
 
+    def test_file_download_with_sub_path(self, settings):
+        """Downloading a file uploaded under sub_path finds it there, not at the root.
+
+        Regression: file_download had no sub_path parameter at all, unlike list/upload/delete,
+        so a file nested under a sub-directory (e.g. a job-id folder) could be listed but not
+        downloaded.
+        """
+        settings.UPLOAD_FILE_VALID_MIME_TYPES = ["text/plain"]
+        function = "personal-program"
+        user = models.User.objects.get(username="test_user_2")
+        self._authenticate(user)
+
+        upload = SimpleUploadedFile("samples.npz", b"nested job output")
+        upload_url = reverse("v1:files-upload")
+        response = self.client.post(
+            f"{upload_url}?{urlencode({'function': function, 'sub_path': 'moo_qaoa/job123'})}",
+            {"file": upload},
+            format="multipart",
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+        download_url = reverse("v1:files-download")
+        query_params = {"function": function, "file": "samples.npz", "sub_path": "moo_qaoa/job123"}
+        response = self.client.get(f"{download_url}?{urlencode(query_params)}", format="json")
+        assert response.status_code == status.HTTP_200_OK
+        assert response.streaming
+        assert b"".join(response.streaming_content) == b"nested job output"
+
+        # Without the matching sub_path, the file isn't visible at the root.
+        query_params = {"function": function, "file": "samples.npz"}
+        response = self.client.get(f"{download_url}?{urlencode(query_params)}", format="json")
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
     def test_file_delete(self):
         """Tests delete file."""
         function = "personal-program"

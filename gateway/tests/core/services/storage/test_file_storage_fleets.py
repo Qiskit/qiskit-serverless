@@ -331,6 +331,23 @@ class TestFileStorageFleets:
 
         assert result is None
 
+    def test_get_public_file_stream_with_sub_path_reads_that_directory(self, function):
+        """get_public_file_stream(sub_path=...) reads the key under that sub-directory."""
+        storage = FileStorageFleets("alice", function)
+        mock_cos = MagicMock()
+        mock_cos.get_object_bytes.return_value = b"nested job output"
+
+        with patch(_COS_MODULE, return_value=mock_cos):
+            result = storage.get_public_file_stream("samples.npz", sub_path="moo_qaoa/job123")
+
+        assert result is not None
+        _, _, size = result
+        assert size == len(b"nested job output")
+        mock_cos.get_object_bytes.assert_called_once_with(
+            bucket_name="user-bucket",
+            key="users/alice/custom_functions/my-program/data/moo_qaoa/job123/samples.npz",
+        )
+
     # ── get_private_file_stream ────────────────────────────────────────────────
 
     def test_get_private_file_stream_returns_generator(self, function_with_provider):
