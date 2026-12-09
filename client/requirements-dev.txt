@@ -1,5 +1,5 @@
-coverage>=7.17.5
-pylint>=4.1.4
+coverage>=7.18.0
+pylint>=4.1.5
 nbqa>=1.10.0
 treon>=0.1.4
 pytest>=9.2.0
@@ -16,6 +16,6 @@ black[jupyter]~=26.10
 requests-mock>=1.12.1
 # new versions of testcontainers don't support docker compose
 testcontainers>=4.15.0
-tox>=4.67.17
+tox>=4.67.20
 pre-commit>=4.7.0
 setuptools>=84.2.1
