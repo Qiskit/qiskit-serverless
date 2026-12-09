@@ -62,7 +62,11 @@ class InputSerializer(serializers.Serializer):
 
 @swagger_auto_schema(
     method="get",
-    operation_description="List of available files in the user directory",
+    operation_description=(
+        "List of entries directly under the user directory (or sub_path), one level deep. "
+        "A sub-directory name is suffixed with '/' and is not expanded; list again with that "
+        "name (minus the trailing '/') as sub_path to see its contents."
+    ),
     manual_parameters=[
         openapi.Parameter(
             "provider",
@@ -88,11 +92,12 @@ class InputSerializer(serializers.Serializer):
     ],
     responses={
         status.HTTP_200_OK: openapi.Response(
-            description="List of files",
+            description="List of file and directory names. A directory name ends with '/'.",
             schema=openapi.Schema(type=openapi.TYPE_ARRAY, items=openapi.Items(type=openapi.TYPE_STRING)),
             examples={
                 "application/json": [
-                    "file",
+                    "file.txt",
+                    "wheels/",
                 ]
             },
         ),

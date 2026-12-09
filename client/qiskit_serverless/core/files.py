@@ -193,10 +193,11 @@ class GatewayFilesClient:
 
     @_trace
     def list(self, function: QiskitFunction, sub_path: Optional[str] = None) -> List[str]:
-        """Returns the list of files available for the user in the Qiskit Function folder.
+        """Returns the entries directly under the user's Qiskit Function folder, one level deep.
 
-        If ``sub_path`` is given, lists files in that sub-directory of the function's folder
-        (e.g. ``"wheels"``) instead of the root.
+        If ``sub_path`` is given, lists that sub-directory of the function's folder (e.g.
+        ``"wheels"``) instead of the root. A sub-directory name in the result ends with ``"/"``;
+        pass that name (without the trailing ``"/"``) as ``sub_path`` to list its contents.
         """
         params = {"function": function.title, "provider": function.provider}
         if sub_path:

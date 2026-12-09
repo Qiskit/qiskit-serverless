@@ -30,10 +30,10 @@ class FilesListUseCase:
         accessible_functions: FunctionAccessResult,
     ):
         """
-        List all files on user storage.
+        List the entries directly under the user's public file folder, one level deep.
 
-        ``sub_path`` is an optional, already-sanitized relative directory under the user's
-        public file folder (e.g. ``"wheels"``).
+        ``sub_path`` is an optional, already-sanitized relative directory under that folder
+        (e.g. ``"wheels"``). A returned sub-directory name is suffixed with ``"/"``.
         """
         if provider_name:
             function = Function.objects.get_function(function_title, provider_name)

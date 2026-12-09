@@ -20,16 +20,20 @@ class FileStorage(ABC):
     @abstractmethod
     def get_public_files(self, sub_path: str = "") -> list[str]:
         """
-        This method returns a list of file names following the next rules:
-            - It returns only files from a user or a provider file storage
-            - Directories are excluded
+        This method returns a list of entries directly under ``sub_path``, one level deep
+        (never recursive):
+            - It returns only entries from a user or a provider file storage
+            - A file name is returned as-is (e.g. ``"data.txt"``)
+            - A sub-directory name is returned with a trailing ``"/"`` (e.g. ``"wheels/"``), so a
+                caller can tell the two apart without a second request. Its own contents are not
+                listed; call again with that name (minus the trailing ``"/"``) as ``sub_path``.
 
         Args:
             sub_path (str): optional, already-sanitized relative directory under the public
                 folder to list (e.g. ``"wheels"``). Empty lists the folder root.
 
         Returns:
-            list[str]: list of file names
+            list[str]: file names and directory names (the latter suffixed with ``"/"``)
         """
 
     @abstractmethod
