@@ -8,6 +8,7 @@ from core.ibm_cloud.event_streams import kafka_consumer
 from core.ibm_cloud.event_streams.kafka_consumer import DrainStats, KafkaRegionalConsumer
 from core.models import BlockedCloudResource
 from core.services.blocked_account_events import BlockedAccountEventsService
+from core.services.blocked_instance_events import BlockedInstanceEventsService
 
 from scheduler.kill_signal import KillSignal
 from scheduler.metrics.scheduler_metrics_collector import SchedulerMetrics
@@ -50,10 +51,16 @@ class ConsumeBlockedAccountEvents(SchedulerTask):
         if settings.EVENT_STREAMS_ENABLED:
             topic_reasons = blocked_accounts_topics(settings.ENVIRONMENT)
             instances_topic = blocked_instances_topic(settings.ENVIRONMENT)
+            accounts = BlockedAccountEventsService(topic_reasons).handle
+            instances = BlockedInstanceEventsService().handle
+
+            def handle(payload: dict, key: str | None, region: str, topic: str) -> None:
+                (instances if topic == instances_topic else accounts)(payload, key, region, topic)
+
             self.consumer = KafkaRegionalConsumer(
                 topics=[*topic_reasons, instances_topic],
                 group_id=f"qiskit-serverless-scheduler-blocked-accounts-{settings.ENVIRONMENT}",
-                handler=BlockedAccountEventsService(topic_reasons, instances_topic).handle,
+                handler=handle,
             )
         else:
             logger.info("EVENT_STREAMS_ENABLED is False, blocked-account events will not be consumed")

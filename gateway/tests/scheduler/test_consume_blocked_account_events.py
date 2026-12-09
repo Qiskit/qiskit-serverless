@@ -8,6 +8,7 @@ import pytest
 from prometheus_client import CollectorRegistry
 
 from core.services.blocked_account_events import BlockedAccountEventsService
+from core.services.blocked_instance_events import BlockedInstanceEventsService
 from scheduler.kill_signal import KillSignal
 from scheduler.metrics.scheduler_metrics_collector import SchedulerMetrics
 from scheduler.tasks.consume_blocked_account_events import ConsumeBlockedAccountEvents
@@ -71,13 +72,24 @@ class TestConsumeBlockedAccountEventsEnabled:
             "quantum.production.blocked-instances.v1",
         ]
         assert kwargs["group_id"] == "qiskit-serverless-scheduler-blocked-accounts-production"
-        assert isinstance(kwargs["handler"].__self__, BlockedAccountEventsService)
-        assert kwargs["handler"].__func__ is BlockedAccountEventsService.handle
-        assert kwargs["handler"].__self__.topic_reasons == {
-            "quantum.production.blocked-account-plans.v1": "total",
-            "quantum.production.blocked-account-plans-non-quantum.v1": "non_quantum",
-        }
-        assert kwargs["handler"].__self__.instances_topic == "quantum.production.blocked-instances.v1"
+
+    def test_each_event_is_handled_by_its_topic_service(self, settings):
+        """An instance event goes to the instance service, any other to the account-plan service."""
+        settings.EVENT_STREAMS_ENABLED = True
+        settings.ENVIRONMENT = "production"
+
+        with (
+            patch(f"{_MOD}.KafkaRegionalConsumer") as mock_consumer_cls,
+            patch.object(BlockedAccountEventsService, "handle") as accounts,
+            patch.object(BlockedInstanceEventsService, "handle") as instances,
+        ):
+            _task()
+            handler = mock_consumer_cls.call_args.kwargs["handler"]
+            handler({}, "k", "us-east", "quantum.production.blocked-account-plans.v1")
+            handler({}, "k", "us-east", "quantum.production.blocked-instances.v1")
+
+        accounts.assert_called_once_with({}, "k", "us-east", "quantum.production.blocked-account-plans.v1")
+        instances.assert_called_once_with({}, "k", "us-east", "quantum.production.blocked-instances.v1")
 
     def test_consumer_is_built_once_and_reused_by_every_tick(self, settings):
         settings.EVENT_STREAMS_ENABLED = True
