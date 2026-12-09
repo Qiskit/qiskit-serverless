@@ -125,15 +125,22 @@ def files_upload(request: Request) -> Response:
     user = cast(AbstractUser, request.user)
     accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
     logger.info(
-        "[files-upload] user_id=%s function=%s provider=%s accessible_functions=%s",
+        "[files-upload] user_id=%s function=%s provider=%s sub_path=%s accessible_functions=%s",
         user.id,
         function,
         provider,
+        sub_path,
         accessible_functions,
     )
 
     result = FilesUploadUseCase().execute(
         user, provider, function, uploaded_file, sub_path=sub_path, accessible_functions=accessible_functions
     )
-    logger.info("[files-upload] user_id=%s function=%s provider=%s | File uploaded ok", user.id, function, provider)
+    logger.info(
+        "[files-upload] user_id=%s function=%s provider=%s sub_path=%s | File uploaded ok",
+        user.id,
+        function,
+        provider,
+        sub_path,
+    )
     return Response({"message": result})

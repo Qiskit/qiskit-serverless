@@ -20,6 +20,7 @@ from api.v1.exception_handler import endpoint_handle_exceptions
 from api.v1.endpoint_decorator import endpoint
 from api.utils import sanitize_file_name, sanitize_name
 from core.domain.authorization.function_access_result import FunctionAccessResult
+from core.utils import sanitize_sub_path
 
 logger = logging.getLogger("api.api.v1.views.files.download")
 
@@ -34,6 +35,7 @@ class InputSerializer(serializers.Serializer):
     function = serializers.CharField(required=True)
     provider = serializers.CharField(required=False, default=None)
     file = serializers.CharField(required=True)
+    sub_path = serializers.CharField(required=False, default="")
 
     class Meta:
         """Meta class to define input serializer name"""
@@ -58,6 +60,12 @@ class InputSerializer(serializers.Serializer):
         """
         return sanitize_file_name(value)
 
+    def validate_sub_path(self, value: str):
+        """
+        Sanitize the optional sub-directory into a safe relative path.
+        """
+        return sanitize_sub_path(value)
+
 
 @swagger_auto_schema(
     method="get",
@@ -81,6 +89,13 @@ class InputSerializer(serializers.Serializer):
             "provider",
             openapi.IN_QUERY,
             description="Provider name",
+            type=openapi.TYPE_STRING,
+            required=False,
+        ),
+        openapi.Parameter(
+            "sub_path",
+            openapi.IN_QUERY,
+            description="Optional sub-directory to download the file from",
             type=openapi.TYPE_STRING,
             required=False,
         ),
@@ -112,27 +127,30 @@ def files_download(request: Request) -> StreamingHttpResponse:
     function = serializer.validated_data.get("function")
     provider = serializer.validated_data.get("provider")
     file = serializer.validated_data.get("file")
+    sub_path = serializer.validated_data.get("sub_path", "")
 
     user = cast(AbstractUser, request.user)
     accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
     logger.info(
-        "[files-download] user_id=%s function=%s provider=%s file=%s accessible_functions=%s",
+        "[files-download] user_id=%s function=%s provider=%s file=%s sub_path=%s accessible_functions=%s",
         user.id,
         function,
         provider,
         file,
+        sub_path,
         accessible_functions,
     )
 
     result: Tuple[Iterator[bytes], str, int] = FilesDownloadUseCase().execute(
-        user, provider, function, file, accessible_functions=accessible_functions
+        user, provider, function, file, sub_path=sub_path, accessible_functions=accessible_functions
     )
     logger.info(
-        "[files-download] user_id=%s function=%s provider=%s file=%s | File downloaded ok",
+        "[files-download] user_id=%s function=%s provider=%s file=%s sub_path=%s | File downloaded ok",
         user.id,
         function,
         provider,
         file,
+        sub_path,
     )
     generator, file_type, file_size = result
     response = StreamingHttpResponse(generator, content_type=file_type)

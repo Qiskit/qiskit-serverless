@@ -910,15 +910,20 @@ class ServerlessClient(BaseClient):  # pylint: disable=too-many-public-methods
         """Returns the list of files available for the provider in the Qiskit Function folder."""
         return self._files_client.provider_list(function)
 
-    def file_download(
+    def file_download(  # pylint: disable=too-many-positional-arguments
         self,
         file: str,
         function: QiskitFunction,
         target_name: Optional[str] = None,
         download_location: str = "./",
+        sub_path: Optional[str] = None,
     ):
-        """Download a file available to the user for the specific Qiskit Function."""
-        return self._files_client.download(file, download_location, function, target_name)
+        """Download a file available to the user for the specific Qiskit Function.
+
+        ``sub_path`` optionally looks up the file in a sub-directory of the function's
+        folder (e.g. ``"wheels"``).
+        """
+        return self._files_client.download(file, download_location, function, target_name, sub_path)
 
     def provider_file_download(
         self,
