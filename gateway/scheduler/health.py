@@ -41,6 +41,11 @@ class SchedulerHealth:
         """Record that a loop's thread ended on its own. Nothing restarts it, so the pod has to."""
         self._dead_loops.add(loop)
 
+    @synchronized
+    def dead_loops(self) -> set[str]:
+        """The loops whose thread ended on its own, as recorded by ``set_loop_dead``."""
+        return set(self._dead_loops)
+
     @property
     @synchronized
     def is_unhealthy(self) -> bool:

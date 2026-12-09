@@ -137,10 +137,11 @@ class Main:
                 return
 
     def dead_loops(self) -> list[str]:
-        """The loops whose thread ended without a stop being requested."""
-        if self.kill_signal.received:
-            return []
-        return [loop.name for loop in self.loops if not loop.is_alive()]
+        """The loops whose thread died. A loop that ends after a stop was requested did not die, unless it crashed:
+        the health record tells a crash apart from a clean exit, so a crash that lands with the signal still counts."""
+        crashed = self.health.dead_loops()
+        stopping = self.kill_signal.received
+        return [loop.name for loop in self.loops if loop.name in crashed or (not stopping and not loop.is_alive())]
 
     def end_process(self) -> list[str]:
         """Stop and release everything. Returns the loops that died before the stop."""

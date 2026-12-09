@@ -390,6 +390,21 @@ class TestMain:
 
         assert main.kill_signal.received is True
 
+    def test_a_loop_that_dies_as_the_stop_arrives_still_fails_the_process(self):
+        """A crash that lands together with SIGTERM must not look like a clean shutdown."""
+        main = self.scheduler_main
+        main.metrics = MagicMock()
+
+        def stop_then_break(*_args, **_kwargs):
+            main.kill_signal.received = True
+            raise RuntimeError("metrics broke")
+
+        main.metrics.observe_scheduler_iteration.side_effect = stop_then_break
+        self.use_loops(SchedulerLoop("doomed", [fake_task()], main.kill_signal, main.metrics, main.health))
+
+        with pytest.raises(RuntimeError, match="doomed"):
+            main.run()
+
     def test_liveness_unhealthy_after_db_errors(self):
         """After UNHEALTHY_THRESHOLD consecutive DB errors, liveness should return 503."""
         call_count = 0
