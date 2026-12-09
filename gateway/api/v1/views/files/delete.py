@@ -131,11 +131,12 @@ def files_delete(request: Request) -> Response:
     user = cast(AbstractUser, request.user)
     accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
     logger.info(
-        "[files-delete] user_id=%s function=%s provider=%s file=%s accessible_functions=%s",
+        "[files-delete] user_id=%s function=%s provider=%s file=%s sub_path=%s accessible_functions=%s",
         user.id,
         function,
         provider,
         file,
+        sub_path,
         accessible_functions,
     )
 
@@ -143,6 +144,11 @@ def files_delete(request: Request) -> Response:
         user, provider, function, file, sub_path=sub_path, accessible_functions=accessible_functions
     )
     logger.info(
-        "[files-delete] user_id=%s function=%s provider=%s file=%s | File deleted ok", user.id, function, provider, file
+        "[files-delete] user_id=%s function=%s provider=%s file=%s sub_path=%s | File deleted ok",
+        user.id,
+        function,
+        provider,
+        file,
+        sub_path,
     )
     return Response({"message": "Requested file was deleted."}, status=status.HTTP_200_OK)

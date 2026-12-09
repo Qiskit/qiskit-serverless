@@ -132,11 +132,12 @@ def files_download(request: Request) -> StreamingHttpResponse:
     user = cast(AbstractUser, request.user)
     accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
     logger.info(
-        "[files-download] user_id=%s function=%s provider=%s file=%s accessible_functions=%s",
+        "[files-download] user_id=%s function=%s provider=%s file=%s sub_path=%s accessible_functions=%s",
         user.id,
         function,
         provider,
         file,
+        sub_path,
         accessible_functions,
     )
 
@@ -144,11 +145,12 @@ def files_download(request: Request) -> StreamingHttpResponse:
         user, provider, function, file, sub_path=sub_path, accessible_functions=accessible_functions
     )
     logger.info(
-        "[files-download] user_id=%s function=%s provider=%s file=%s | File downloaded ok",
+        "[files-download] user_id=%s function=%s provider=%s file=%s sub_path=%s | File downloaded ok",
         user.id,
         function,
         provider,
         file,
+        sub_path,
     )
     generator, file_type, file_size = result
     response = StreamingHttpResponse(generator, content_type=file_type)

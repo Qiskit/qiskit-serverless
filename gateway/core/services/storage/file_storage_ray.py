@@ -106,6 +106,7 @@ class FileStorageRay(FileStorage):
         """Auxiliary method for getting files, optionally within a sanitized sub-directory."""
         safe_sub_path = sanitize_sub_path(sub_path)
         target = os.path.join(folder_path, safe_sub_path) if safe_sub_path else folder_path
+        logger.info("[get_files] Listing files in: %s", target)
         return [os.path.basename(path) for path in glob.glob(f"{target}/*") if os.path.isfile(path)]
 
     def get_public_file(self, file_name: str) -> Optional[Tuple[FileWrapper, str, int]]:

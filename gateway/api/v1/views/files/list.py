@@ -118,15 +118,22 @@ def files_list(request: Request) -> Response:
     user = cast(AbstractUser, request.user)
     accessible_functions = cast(FunctionAccessResult, request.auth.accessible_functions)
     logger.info(
-        "[files-list] user_id=%s function=%s provider=%s accessible_functions=%s",
+        "[files-list] user_id=%s function=%s provider=%s sub_path=%s accessible_functions=%s",
         user.id,
         function,
         provider,
+        sub_path,
         accessible_functions,
     )
 
     files = FilesListUseCase().execute(
         user, provider, function, sub_path=sub_path, accessible_functions=accessible_functions
     )
-    logger.info("[files-list] user_id=%s function=%s provider=%s | Files listed ok", user.id, function, provider)
+    logger.info(
+        "[files-list] user_id=%s function=%s provider=%s sub_path=%s | Files listed ok",
+        user.id,
+        function,
+        provider,
+        sub_path,
+    )
     return Response({"results": files})
