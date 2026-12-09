@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    The gateway trusts the ``X-Forwarded-Proto`` header of the proxy in front of it, so the absolute
+    urls it builds use ``https`` when the request came in over TLS. This fixes the w3id SSO callback
+    url, which was sent as ``http`` and rejected by w3id as an invalid redirect URI. The proxy must
+    always set that header.

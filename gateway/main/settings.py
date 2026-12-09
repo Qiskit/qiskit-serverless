@@ -66,6 +66,10 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 # It must be a full url: https://mydomain.com
 CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "http://localhost").split(",")
 
+# TLS ends at the proxy in front of the gateway, so trust its header to know the request was https. Without it the
+# absolute urls Django builds (such as the w3id SSO callback) use http.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # It must be a regex compatible: ^https://\w+\.example\.com$
 CORS_ALLOWED_ORIGIN_REGEXES = os.environ.get("CORS_ALLOWED_ORIGIN_REGEXES", "http://localhost").split(",")
 CORS_ALLOWED_ORIGIN_REGEXES = [rf"{pattern}" for pattern in CORS_ALLOWED_ORIGIN_REGEXES]
