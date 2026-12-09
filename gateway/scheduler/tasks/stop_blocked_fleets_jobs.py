@@ -1,11 +1,11 @@
-"""Stop the Fleets jobs Code Engine is handling for a blocked account, plan and subscription."""
+"""Stop the Fleets jobs Code Engine is handling for a blocked account, plan, subscription or instance."""
 
 import logging
 
 from core.config_key import ConfigKey
 from core.domain.exceptions.invalid_job_transition_exception import InvalidJobTransitionException
 from core.model_managers.job_events import JobEventContext, JobEventOrigin, JobEventType
-from core.models import BlockedCloudResource, Config, Job, JobEvent, Program
+from core.models import Config, Job, JobEvent, Program, blocked_jobs_filter
 from core.services.runners import RunnerError, RunnerRetryableError
 
 from scheduler.kill_signal import KillSignal
@@ -18,7 +18,7 @@ _CONTEXT = JobEventContext.BLOCKED_RESOURCE_STOP
 # The client reads this code to explain a cancelled job's missing result, so it must not change
 BLOCKED_RESOURCE_ERROR_CODE = "BLOCKED_RESOURCE"
 BLOCKED_RESOURCE_ERROR_MESSAGE = (
-    "This job was cancelled because your account, plan or subscription is blocked, "
+    "This job was cancelled because your account, plan, subscription or instance is blocked, "
     "so its result may be missing or incomplete. Run it again once the block is lifted."
 )
 
@@ -37,7 +37,7 @@ class StopBlockedFleetsJobs(SchedulerTask):
         """
         if not Config.get_bool(ConfigKey.BLOCKED_JOBS_STOP_ENABLED):
             return
-        blocked = BlockedCloudResource.blocked_jobs_filter()
+        blocked = blocked_jobs_filter()
         if blocked is None:
             return
 
@@ -60,11 +60,13 @@ class StopBlockedFleetsJobs(SchedulerTask):
             return False
 
         logger.warning(
-            "job_id=%s account_id=%s plan_id=%s subscription_id=%s resource is blocked: stopping the job.",
+            "job_id=%s account_id=%s plan_id=%s subscription_id=%s instance_crn=%s "
+            "resource is blocked: stopping the job.",
             job.id,
             job.account_id,
             job.plan_id,
             job.subscription_id,
+            job.instance_crn,
         )
         try:
             if not self.canceller.cancel(job, context=_CONTEXT):
@@ -91,6 +93,11 @@ def _blocked_resource_error(job: Job) -> JobEvent:
             "code": BLOCKED_RESOURCE_ERROR_CODE,
             "message": BLOCKED_RESOURCE_ERROR_MESSAGE,
             "exception": "BlockedResource",
-            "args": {"account_id": job.account_id, "plan_id": job.plan_id, "subscription_id": job.subscription_id},
+            "args": {
+                "account_id": job.account_id,
+                "plan_id": job.plan_id,
+                "subscription_id": job.subscription_id,
+                "instance_crn": job.instance_crn,
+            },
         },
     )
