@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    A Fleets job's results, logs, and arguments are now read from the storage location saved
+    when the job was created, instead of being rebuilt from the function's current
+    configuration. Previously, a storage layout or project change could make an older job's
+    files unreadable or point the gateway at the wrong location.

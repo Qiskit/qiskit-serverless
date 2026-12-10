@@ -1,0 +1,6 @@
+---
+upgrade:
+  - |
+    The client now requires ``numpy>=2.4.6``, ``ipython>=9.19.1``, and
+    ``importlib-metadata>=10.2.0``, raised from ``numpy>=2.2.6``, ``ipython>=8.39.0``, and
+    ``importlib-metadata>=9.0.1``.

@@ -1,0 +1,6 @@
+---
+features:
+  - |
+    The Helm chart can now turn on the IBM Cloud App Configuration client for the gateway
+    and the scheduler, under ``gateway.application.appConfig`` and
+    ``gateway.secrets.appConfig``. It is off by default.

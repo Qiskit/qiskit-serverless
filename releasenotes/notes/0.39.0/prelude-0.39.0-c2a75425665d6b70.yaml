@@ -1,0 +1,12 @@
+---
+prelude: >
+    ``qiskit_serverless v0.39.0`` splits the Fleets runtime into a CPU-only
+    ``fleet-selector`` image and a new ``fleet-selector-gpu`` image, and the Fleets
+    runner now picks between them from the job's compute profile, so a CPU job no
+    longer pulls the CUDA stack. :meth:`~qiskit_serverless.core.job.Job.result` gets
+    retries, a shorter default wait for short jobs, and a new ``timeout`` argument,
+    deprecating ``maxwait``. Fleets jobs are now also blocked at the instance level,
+    and a Fleets job's results, logs, and arguments are read from the storage location
+    saved when the job was created, rather than being rebuilt from the function's
+    current configuration. The minimum supported Python version is now 3.11, and the
+    minimum ``qiskit`` and ``ray`` versions are raised to ``2.6.3`` and ``2.61``.
