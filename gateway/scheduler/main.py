@@ -145,11 +145,12 @@ class Main:
 
     def end_process(self) -> list[str]:
         """Stop and release everything. Returns the loops that died before the stop."""
+        self.kill_signal.received = True
+        self.join_loops()
+        # after the join, so a loop that crashed as the stop arrived has recorded its death by now
         dead_loops = self.dead_loops()
         if dead_loops:
             logger.error("Scheduler loops %s are not running, stopping the scheduler", dead_loops)
-        self.kill_signal.received = True
-        self.join_loops()
         try:
             # after the loops, so running background tasks finish while their clients are still open
             get_background_executor().shutdown()
