@@ -7,7 +7,7 @@ FROM registry.access.redhat.com/ubi9-micro:9.9-1794478307 AS base
 
 # BUILD image using UBI 9 where the dependencies that
 # require installing with a package manager will be installed.
-FROM registry.access.redhat.com/ubi9:9.9-1796766406 AS build
+FROM registry.access.redhat.com/ubi9:9.9-1796806372 AS build
 ARG PYTHON_VERSION
 ARG MICRO_IMAGE_DIR
 
