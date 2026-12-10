@@ -8,7 +8,7 @@
         <link rel="prefetch" href="_static/images/qiskit-dark-logo.svg" as="image">
 
     <!-- Generated with Sphinx 7.4.7 and Furo 2025.12.19 -->
-        <title>Release Notes - Qiskit Serverless 0.38.1</title>
+        <title>Release Notes - Qiskit Serverless 0.39.0</title>
       <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=3ee1c6c6" />
     <link rel="stylesheet" type="text/css" href="_static/styles/qiskit-sphinx-theme.css?v=fc6d6d93" />
@@ -158,7 +158,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">Qiskit Serverless 0.38.1</div></a>
+      <a href="index.html"><div class="brand">Qiskit Serverless 0.39.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -184,7 +184,7 @@
     <img class="sidebar-logo only-dark" src="_static/images/qiskit-dark-logo.svg" alt="Dark Logo"/>
   </div>
   
-  <span class="sidebar-brand-text">Qiskit Serverless 0.38.1</span>
+  <span class="sidebar-brand-text">Qiskit Serverless 0.39.0</span>
   
 </a>
 <form class="sidebar-search-container" method="get" action="search.html" role="search">
@@ -306,89 +306,79 @@
 <span id="id1"></span><h1>Release Notes<a class="headerlink" href="#release-notes" title="Link to this heading">¶</a></h1>
 <section id="upcoming-qiskit-serverless-release">
 <span id="release-notes-upcoming-qiskit-serverless-release"></span><h2>Upcoming Qiskit Serverless release<a class="headerlink" href="#upcoming-qiskit-serverless-release" title="Link to this heading">¶</a></h2>
+<section id="prelude">
+<span id="release-notes-upcoming-qiskit-serverless-release-prelude"></span><h3>Prelude<a class="headerlink" href="#prelude" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.39.0</span></code> splits the Fleets runtime into a CPU-only <code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code> image and a new <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code> image, and the Fleets runner now picks between them from the job’s compute profile, so a CPU job no longer pulls the CUDA stack. <code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> gets retries, a shorter default wait for short jobs, and a new <code class="docutils literal notranslate"><span class="pre">timeout</span></code> argument, deprecating <code class="docutils literal notranslate"><span class="pre">maxwait</span></code>. Fleets jobs are now also blocked at the instance level, and a Fleets job’s results, logs, and arguments are read from the storage location saved when the job was created, rather than being rebuilt from the function’s current configuration. The minimum supported Python version is now 3.11, and the minimum <code class="docutils literal notranslate"><span class="pre">qiskit</span></code> and <code class="docutils literal notranslate"><span class="pre">ray</span></code> versions are raised to <code class="docutils literal notranslate"><span class="pre">2.6.3</span></code> and <code class="docutils literal notranslate"><span class="pre">2.61</span></code>.</p>
+</section>
 <section id="new-features">
 <span id="release-notes-upcoming-qiskit-serverless-release-new-features"></span><h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p>The Fleets runtime is now published as two images instead of one. The CUDA
-stack moved out of <code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code> into a new <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code>
-image built from the same workload stack, so a job that does not use a GPU
-no longer pulls the CUDA wheels. That takes the CPU image from 9.9 GB to
-3.4 GB on disk, and Fleets pulls the runtime image once per job, so it is
-saved on every CPU job. Build them with <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">build-fleet-selector</span></code> and
-<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">build-fleet-selector-gpu</span></code>.</p></li>
+<li><p>The Helm chart can now turn on the IBM Cloud App Configuration client for the gateway
+and the scheduler, under <code class="docutils literal notranslate"><span class="pre">gateway.application.appConfig</span></code> and
+<code class="docutils literal notranslate"><span class="pre">gateway.secrets.appConfig</span></code>. It is off by default.</p></li>
+</ul>
+<ul class="simple">
+<li><p>The Fleets runtime is now published as two images: <code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code>, a CPU-only
+image, and the new <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code>, which adds the CUDA stack. A CPU job no
+longer pulls the CUDA wheels, which the Fleets runner now picks based on the job’s
+compute profile.</p></li>
 </ul>
 <ul>
-<li><p>The Fleets runner now picks the runtime image from the job’s compute profile.
-A job on a GPU profile (one whose resource part carries a GPU count and
-model, e.g. <code class="docutils literal notranslate"><span class="pre">24x120x1a100p</span></code>) is submitted with the new
-<code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_GPU_IMAGE</span></code>; every other job is submitted with
-<code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_IMAGE</span></code>, which is now the CPU-only runtime. The choice is
-derived from the same parse that builds the fleet’s <code class="docutils literal notranslate"><span class="pre">scale_gpu</span></code> request, so
-the image and the GPU allocation cannot disagree — a job on the GPU image is
-always a job that asked Code Engine for a GPU.</p>
-<p>This is what the CPU/GPU image split was for: a CPU job no longer pulls the
-CUDA wheels, which is 6.5 GB less to pull, on every CPU job. Provider images
-(<code class="docutils literal notranslate"><span class="pre">program.image</span></code>) are unaffected — a provider image stays the provider’s
-choice whatever the compute profile.</p>
-</li>
-</ul>
-<ul>
-<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> now waits with
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">wait_for_final_state()</span></code>, so it gets the
-same backoff and the same retries on short network errors and <code class="docutils literal notranslate"><span class="pre">429</span></code>,
-<code class="docutils literal notranslate"><span class="pre">502</span></code>, <code class="docutils literal notranslate"><span class="pre">503</span></code> or <code class="docutils literal notranslate"><span class="pre">504</span></code> answers. It also takes a new <code class="docutils literal notranslate"><span class="pre">timeout</span></code>
-argument, which raises <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> and never cancels the job:</p>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> now checks with increasing backoff
+by default instead of a fixed 30-second interval, so a short job returns within
+seconds, and retries on short network errors and <code class="docutils literal notranslate"><span class="pre">429</span></code>, <code class="docutils literal notranslate"><span class="pre">502</span></code>, <code class="docutils literal notranslate"><span class="pre">503</span></code> or
+<code class="docutils literal notranslate"><span class="pre">504</span></code> answers. It also takes a new <code class="docutils literal notranslate"><span class="pre">timeout</span></code> argument that raises
+<code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> without cancelling the job:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">job</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">600</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">cadence</span></code> still sets a fixed interval, and <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> now prints status
+changes instead of a counter.</p>
 </li>
 </ul>
 </section>
 <section id="upgrade-notes">
 <span id="release-notes-upcoming-qiskit-serverless-release-upgrade-notes"></span><h3>Upgrade Notes<a class="headerlink" href="#upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p>The minimum supported Python version is now 3.11, raised from 3.10.</p></li>
-</ul>
-<ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code> no longer contains <code class="docutils literal notranslate"><span class="pre">cupy</span></code>, <code class="docutils literal notranslate"><span class="pre">cutensor</span></code>, <code class="docutils literal notranslate"><span class="pre">gpu4pyscf</span></code>
-or the <code class="docutils literal notranslate"><span class="pre">nvidia-*</span></code> CUDA runtime libraries. A function that imports any of
-them has to run on <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code>, which carries the identical
-workload stack plus the CUDA wheels. The image builds assert this in both
-directions, so neither half can drift back into the other unnoticed.</p>
-<p>Which of the two a job runs on is chosen from its compute profile — see the
-separate note on that change for the settings it adds. <code class="docutils literal notranslate"><span class="pre">fleet-node</span></code> is
-still built with the CUDA wheels, exactly as it was before the split, so a
-deployment still pinned to it keeps serving GPU jobs correctly. Provider
-images (<code class="docutils literal notranslate"><span class="pre">program.image</span></code>) are unaffected.</p>
-<p>Builds of <code class="docutils literal notranslate"><span class="pre">docker-images/fleet-node/Dockerfile</span></code> that relied on the
-default stage still resolve to a CUDA image, since <code class="docutils literal notranslate"><span class="pre">selector-gpu</span></code> is now
-last in the file. Pass <code class="docutils literal notranslate"><span class="pre">--target</span> <span class="pre">selector</span></code> for the CPU runtime. Local
-fleets-test setups should use the new <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">build-fleet-node-local</span></code>,
-which builds that stage and tags it <code class="docutils literal notranslate"><span class="pre">fleet-node:latest</span></code>;
-<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">build-fleet-node</span></code> now builds the published GPU image and no longer
-writes that local tag.</p>
-</li>
-</ul>
-<ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultImage</span></code> now defaults to
-<code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code>, the CPU-only runtime, and the new
-<code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultGpuImage</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code>. Deployments
-that set <code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultImage</span></code> explicitly must now also set
-<code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultGpuImage</span></code> (env var <code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_GPU_IMAGE</span></code>), and the
-image they point <code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultImage</span></code> at should be a CPU runtime.</p>
-<p>A job on a GPU compute profile is refused at submit with a
-<code class="docutils literal notranslate"><span class="pre">RunnerError</span></code> when <code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_GPU_IMAGE</span></code> is unset, rather than
-falling back to the CPU image. The fallback would be silent: the job lands on
-a GPU worker, <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">gpu4pyscf</span></code> fails, and the function finishes on CPU
-still reporting success. CPU jobs are unaffected by the setting being unset.</p>
-</li>
+<li><p>The client now requires <code class="docutils literal notranslate"><span class="pre">numpy&gt;=2.4.6</span></code>, <code class="docutils literal notranslate"><span class="pre">ipython&gt;=9.19.1</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">importlib-metadata&gt;=10.2.0</span></code>, raised from <code class="docutils literal notranslate"><span class="pre">numpy&gt;=2.2.6</span></code>, <code class="docutils literal notranslate"><span class="pre">ipython&gt;=8.39.0</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">importlib-metadata&gt;=9.0.1</span></code>.</p></li>
 </ul>
 <ul class="simple">
-<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> no longer checks every 30
-seconds by default. It checks after 1, 2, 4, 8 and 16 seconds, then every
-30 seconds, so a short job returns within seconds. <code class="docutils literal notranslate"><span class="pre">cadence</span></code> still sets a
-fixed interval. <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> now prints the status changes instead of
-logging a counter.</p></li>
+<li><p>The gateway and the fleet-selector image now require <code class="docutils literal notranslate"><span class="pre">qiskit&gt;=2.6.3</span></code>, raised from
+<code class="docutils literal notranslate"><span class="pre">2.2</span></code>.</p></li>
+</ul>
+<ul class="simple">
+<li><p>The dynamic dependency allowlist now carries <code class="docutils literal notranslate"><span class="pre">qiskit-fermions==0.4.1</span></code>, raised from
+<code class="docutils literal notranslate"><span class="pre">0.2.0</span></code>.</p></li>
+</ul>
+<ul class="simple">
+<li><p>The optional <code class="docutils literal notranslate"><span class="pre">ray</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">qiskit-serverless[ray]</span></code>) now requires
+<code class="docutils literal notranslate"><span class="pre">ray&gt;=2.61</span></code>, raised from <code class="docutils literal notranslate"><span class="pre">2.60</span></code>. The gateway and the fleet-node selector image
+use the same minimum.</p></li>
+</ul>
+<ul class="simple">
+<li><p>The minimum supported Python version is now 3.11, raised from 3.10.</p></li>
+</ul>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code> no longer contains <code class="docutils literal notranslate"><span class="pre">cupy</span></code>, <code class="docutils literal notranslate"><span class="pre">cutensor</span></code>, <code class="docutils literal notranslate"><span class="pre">gpu4pyscf</span></code> or the
+<code class="docutils literal notranslate"><span class="pre">nvidia-*</span></code> CUDA runtime libraries. A function that imports any of them must run on
+<code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code> instead. <code class="docutils literal notranslate"><span class="pre">fleet-node</span></code> is unchanged and still carries the CUDA
+stack. Provider images (<code class="docutils literal notranslate"><span class="pre">program.image</span></code>) are unaffected.</p></li>
+</ul>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultImage</span></code> now defaults to the CPU-only <code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code>, and the
+new <code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultGpuImage</span></code> (env var <code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_GPU_IMAGE</span></code>) defaults to
+<code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code>. A deployment that sets <code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultImage</span></code> explicitly
+must now also set <code class="docutils literal notranslate"><span class="pre">ce.fleetsDefaultGpuImage</span></code>, pointing it at a CPU runtime. A job
+on a GPU compute profile is refused at submit if <code class="docutils literal notranslate"><span class="pre">FLEETS_DEFAULT_GPU_IMAGE</span></code> is
+unset, rather than silently falling back to the CPU image.</p></li>
+</ul>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/jobs</span></code> filtered by <code class="docutils literal notranslate"><span class="pre">function</span></code> without <code class="docutils literal notranslate"><span class="pre">provider</span></code> now answers 404 unless the
+caller owns a custom function with that title. It previously answered 200 if any function
+with that title existed, including one owned by another user. A caller filtering by the
+title of a provider function must also send <code class="docutils literal notranslate"><span class="pre">provider</span></code>.</p></li>
 </ul>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">compute_profile_fk</span></code> key in job and run responses has been renamed to
@@ -398,44 +388,36 @@ logging a counter.</p></li>
 <section id="deprecation-notes">
 <span id="release-notes-upcoming-qiskit-serverless-release-deprecation-notes"></span><h3>Deprecation Notes<a class="headerlink" href="#deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p>The <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> argument of <code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code>
-is deprecated. Use <code class="docutils literal notranslate"><span class="pre">timeout</span></code> instead, which sets the wait in seconds and
-raises <code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> when it runs out. Until it is removed, <code class="docutils literal notranslate"><span class="pre">maxwait</span></code>
-waits at most <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> times <code class="docutils literal notranslate"><span class="pre">cadence</span></code> seconds, then reads the results
-anyway, as before. <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> and <code class="docutils literal notranslate"><span class="pre">timeout</span></code> together raise
+<li><p>The <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> argument of <code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> is
+deprecated. Use <code class="docutils literal notranslate"><span class="pre">timeout</span></code> instead, which sets the wait in seconds and raises
+<code class="docutils literal notranslate"><span class="pre">TimeoutError</span></code> when it runs out. <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> and <code class="docutils literal notranslate"><span class="pre">timeout</span></code> together raise
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 </ul>
 </section>
 <section id="bug-fixes">
 <span id="release-notes-upcoming-qiskit-serverless-release-bug-fixes"></span><h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ServerlessClient.file_download()</span></code> and the gateway <code class="docutils literal notranslate"><span class="pre">files/download</span></code> endpoint now
-accept a <code class="docutils literal notranslate"><span class="pre">sub_path</span></code> parameter, matching <code class="xref py py-meth docutils literal notranslate"><span class="pre">files()</span></code>,
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_upload()</span></code>, and
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_delete()</span></code>. Previously a file stored in a
-sub-directory (for example one written by a job under a job-id folder) could be listed with
-<code class="docutils literal notranslate"><span class="pre">sub_path</span></code> but not downloaded, since the download endpoint had no equivalent parameter.</p></li>
+<li><p>Fleets jobs are now also blocked when their instance exceeds its total allocation. A blocked
+instance’s queued jobs are held until the block is lifted, its pending and running jobs are
+cancelled, and the run response warns about it, as for a blocked account, plan or subscription.</p></li>
 </ul>
-<ul>
-<li><p>The Fleets selector image now installs <code class="docutils literal notranslate"><span class="pre">openblas-serial</span></code> rather than
-<code class="docutils literal notranslate"><span class="pre">openblas</span></code>, so the <code class="docutils literal notranslate"><span class="pre">sbd-eigensolver</span></code> compiled extension loads. The base
-<code class="docutils literal notranslate"><span class="pre">openblas</span></code> package in the UBI9 appstream ships documentation and licences
-only, with no shared objects, so <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">sbd._core_cpu</span></code> failed with
-<code class="docutils literal notranslate"><span class="pre">libopenblas.so.0:</span> <span class="pre">cannot</span> <span class="pre">open</span> <span class="pre">shared</span> <span class="pre">object</span> <span class="pre">file</span></code> and any function calling
-SBD failed at import. The library’s soname lives in the threading-variant
-subpackages, and only the serial one spells it <code class="docutils literal notranslate"><span class="pre">libopenblas.so.0</span></code> –
-<code class="docutils literal notranslate"><span class="pre">openblas-openmp</span></code> provides <code class="docutils literal notranslate"><span class="pre">libopenblaso.so.0</span></code> and <code class="docutils literal notranslate"><span class="pre">openblas-threads</span></code>
-<code class="docutils literal notranslate"><span class="pre">libopenblasp.so.0</span></code>, neither of which satisfies the extension’s recorded
-dependency. Serial is also the correct variant regardless: the extension
-already gets its parallelism from OpenMP, and a threaded BLAS underneath a
-threaded caller oversubscribes a CPU-limited worker.</p>
-<p>The build stage was unaffected, which is why this went unnoticed: it installs
-<code class="docutils literal notranslate"><span class="pre">openblas-devel</span></code>, which requires every variant and so pulled
-<code class="docutils literal notranslate"><span class="pre">openblas-serial</span></code> in transitively. The extension linked and imported there,
-and only the shipped image lacked the library. <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">sbd</span></code> alone did not
-reveal it either – that package loads its backends through a helper that
-swallows <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>, so it succeeded with no backend registered at all.</p>
-</li>
+<ul class="simple">
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ServerlessClient.file_download()</span></code> now accepts a <code class="docutils literal notranslate"><span class="pre">sub_path</span></code> parameter,
+matching <code class="xref py py-meth docutils literal notranslate"><span class="pre">files()</span></code>,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_upload()</span></code>, and
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">file_delete()</span></code>. Previously a file in a
+sub-directory could be listed with <code class="docutils literal notranslate"><span class="pre">sub_path</span></code> but not downloaded.</p></li>
+</ul>
+<ul class="simple">
+<li><p>The Fleets selector image now installs <code class="docutils literal notranslate"><span class="pre">openblas-serial</span></code>, fixing a function that
+calls SBD, which previously failed at import with
+<code class="docutils literal notranslate"><span class="pre">libopenblas.so.0:</span> <span class="pre">cannot</span> <span class="pre">open</span> <span class="pre">shared</span> <span class="pre">object</span> <span class="pre">file</span></code>.</p></li>
+</ul>
+<ul class="simple">
+<li><p>A Fleets job’s results, logs, and arguments are now read from the storage location saved
+when the job was created, instead of being rebuilt from the function’s current
+configuration. Previously, a storage layout or project change could make an older job’s
+files unreadable or point the gateway at the wrong location.</p></li>
 </ul>
 <ul class="simple">
 <li><p>The gateway deployment takes the main Kafka Secret name from <code class="docutils literal notranslate"><span class="pre">secrets.kafka.name</span></code> instead of a
@@ -498,12 +480,12 @@ error and warnings raised by that check now point to <code class="docutils liter
 </section>
 <section id="v0-38-0">
 <span id="release-notes-v0-38-0"></span><h2>v0.38.0<a class="headerlink" href="#v0-38-0" title="Link to this heading">¶</a></h2>
-<section id="prelude">
-<span id="release-notes-v0-38-0-prelude"></span><h3>Prelude<a class="headerlink" href="#prelude" title="Link to this heading">¶</a></h3>
+<section id="release-notes-v0-38-0-prelude">
+<span id="id5"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-38-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.38.0</span></code> makes Fleets the default execution backend for a function. A function has a <code class="docutils literal notranslate"><span class="pre">runner</span></code>, either <code class="docutils literal notranslate"><span class="pre">&quot;ray&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;fleets&quot;</span></code>, and a function uploaded without an explicit <code class="docutils literal notranslate"><span class="pre">runner</span></code> now runs on Fleets instead of Ray; functions already stored keep the runner they were created with, and an upload that names <code class="docutils literal notranslate"><span class="pre">runner</span></code> still gets what it asks for. A Fleets function runs on an IBM Cloud Code Engine project rather than a Ray cluster, so a deployment that lets users upload without naming a runner must have a default Code Engine project configured before upgrading. A handful of interface items apply only to Fleets functions and are the ones to watch when moving a function over: a function declares a <code class="docutils literal notranslate"><span class="pre">sizes_map</span></code> of named resource tiers with a <code class="docutils literal notranslate"><span class="pre">default_size</span></code>, and picks one per run with <code class="docutils literal notranslate"><span class="pre">function.run(function_size=&quot;s&quot;)</span></code>; <code class="docutils literal notranslate"><span class="pre">client.compute_profiles()</span></code> and <code class="docutils literal notranslate"><span class="pre">client.compute_profile(...)</span></code> discover the compute profiles a <code class="docutils literal notranslate"><span class="pre">sizes_map</span></code> can name; and a Fleets job exposes its Code Engine fleet through <code class="docutils literal notranslate"><span class="pre">Job.fleet_id</span></code>, while the in-function helpers <code class="docutils literal notranslate"><span class="pre">get_function_size()</span></code> and <code class="docutils literal notranslate"><span class="pre">get_compute_profile()</span></code> report the size a running Fleets job was given. This release also adds the “bring your own wheels” workflow (<code class="docutils literal notranslate"><span class="pre">add_wheels()</span></code>, <code class="docutils literal notranslate"><span class="pre">dependency_report()</span></code> and <code class="docutils literal notranslate"><span class="pre">install_uploaded_wheels()</span></code>, which work on either runner), deprecates the <code class="docutils literal notranslate"><span class="pre">dependencies=</span></code> upload argument, which is now ignored, measures a job’s timeout from execution start, and raises the required <code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime</span></code> version to <code class="docutils literal notranslate"><span class="pre">0.51</span></code>.</p>
 </section>
 <section id="release-notes-v0-38-0-new-features">
-<span id="id5"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-38-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id6"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-38-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Added a way to bring Python packages that are not baked into the runtime
 image: build a wheel locally, upload it with your function, and install it
@@ -793,7 +775,7 @@ jobs that were registered in the Runtime API (those created while
 </ul>
 </section>
 <section id="release-notes-v0-38-0-upgrade-notes">
-<span id="id6"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-38-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id7"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-38-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Added <code class="docutils literal notranslate"><span class="pre">qiskit-mitigation==0.1.1</span></code> and <code class="docutils literal notranslate"><span class="pre">qiskit-addon-slc==0.2.0</span></code> to the
 dynamic dependencies allowlist bundled in the custom functions image. Qiskit
@@ -899,7 +881,7 @@ have three more buckets, 3600, 7200 and 14400 seconds.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-38-0-deprecation-notes">
-<span id="id7"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-38-0-deprecation-notes" title="Link to this heading">¶</a></h3>
+<span id="id8"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-38-0-deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">dependencies=</span></code> argument to <code class="xref py py-class docutils literal notranslate"><span class="pre">QiskitFunction</span></code>
 is deprecated and no longer installs anything. Declared dependencies never
@@ -912,12 +894,11 @@ what the runtime image already ships.</p>
 </li>
 </ul>
 <ul class="simple">
-<li><p>Running a function on the Ray runner now emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. Ray is a
-deprecated execution platform; migrate custom functions to the Fleets runner with
-<code class="docutils literal notranslate"><span class="pre">QiskitFunction(...,</span> <span class="pre">runner=&quot;fleets&quot;)</span></code>, and ask the maintainer to migrate a provider
-function. The deprecation text comes from the gateway, so it is surfaced on any client
-version; when the client can see the function ran on Ray it raises the category from a
-plain warning to <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> so it can be filtered as one.</p></li>
+<li><p>Running a function on the Ray runner now returns a deprecation warning, raised by
+recent clients as a Python <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. Ray is a deprecated execution
+platform; migrate custom functions to the Fleets runner with
+<code class="docutils literal notranslate"><span class="pre">QiskitFunction(...,</span> <span class="pre">runner=&quot;fleets&quot;)</span></code>, and ask the maintainer to migrate a
+provider function.</p></li>
 </ul>
 <ul class="simple">
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">upload()</span></code> and
@@ -932,7 +913,7 @@ default in recent releases) to silence it.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-38-0-security-issues">
-<span id="id8"></span><h3>Security Issues<a class="headerlink" href="#release-notes-v0-38-0-security-issues" title="Link to this heading">¶</a></h3>
+<span id="id9"></span><h3>Security Issues<a class="headerlink" href="#release-notes-v0-38-0-security-issues" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A job status token lets its holder read the status of one job for up to 5
 minutes, even if the API key is revoked in that time. It only gives the
@@ -941,7 +922,7 @@ user cannot use it.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-38-0-bug-fixes">
-<span id="id9"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-38-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id10"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-38-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Cached IAM, Resource Controller, access groups and Runtime API answers now
 expire at a random 80 to 100 % of their TTL, so the entries written in a
@@ -1105,11 +1086,11 @@ and its compute profile in one database query.</p></li>
 <section id="v0-37-0">
 <span id="release-notes-v0-37-0"></span><h2>v0.37.0<a class="headerlink" href="#v0-37-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-37-0-prelude">
-<span id="id10"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-37-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id11"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-37-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.37.0</span></code> tightens circuit serialization: the gateway now injects an authoritative Qiskit configuration into every job and enforces a minimum QPY version of <code class="docutils literal notranslate"><span class="pre">13</span></code> (Qiskit <code class="docutils literal notranslate"><span class="pre">1.3.0</span></code>), so circuits serialized with an older Qiskit are rejected at load time. Cancelling a job now reports a new <code class="docutils literal notranslate"><span class="pre">STOPPING</span></code> status until the compute is actually released, instead of being reported as stopped straight away. The deprecated <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> input on <code class="docutils literal notranslate"><span class="pre">run()</span></code> is removed in favour of <code class="docutils literal notranslate"><span class="pre">function_size</span></code>, whose label is restricted to <code class="docutils literal notranslate"><span class="pre">S</span></code>, <code class="docutils literal notranslate"><span class="pre">M</span></code>, <code class="docutils literal notranslate"><span class="pre">L</span></code> and <code class="docutils literal notranslate"><span class="pre">XL</span></code>. This release also adds a <code class="docutils literal notranslate"><span class="pre">provider</span></code> filter to function listing, bundles the CUDA runtime libraries and <code class="docutils literal notranslate"><span class="pre">qiskit-fermions</span></code> for GPU chemistry in the custom functions image, and raises the required <code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime</span></code> version to <code class="docutils literal notranslate"><span class="pre">0.50</span></code>. Finally, it removes the Ray-coupling client helpers that were deprecated in 0.34.0 (the <code class="docutils literal notranslate"><span class="pre">distribute_task</span></code> decorator, the <code class="docutils literal notranslate"><span class="pre">get</span></code>, <code class="docutils literal notranslate"><span class="pre">put</span></code> and <code class="docutils literal notranslate"><span class="pre">get_refs_by_status</span></code> helpers, <code class="docutils literal notranslate"><span class="pre">distribute_qiskit_function</span></code> and <code class="docutils literal notranslate"><span class="pre">qiskit_serverless.core.remote</span></code>); functions that need in-function parallelism should use Ray directly.</p>
 </section>
 <section id="release-notes-v0-37-0-new-features">
-<span id="id11"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-37-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id12"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-37-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Running Qiskit Functions can now read the compute sizing their job resolved
 to, with two new helpers,
@@ -1168,7 +1149,7 @@ stopping.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-37-0-upgrade-notes">
-<span id="id12"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-37-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id13"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-37-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Qiskit Serverless now requires <code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime==0.50</span></code>, raised from
 <code class="docutils literal notranslate"><span class="pre">0.49</span></code>.</p></li>
@@ -1285,7 +1266,7 @@ asks for the stop and does not wait for it to finish.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-37-0-security-issues">
-<span id="id13"></span><h3>Security Issues<a class="headerlink" href="#release-notes-v0-37-0-security-issues" title="Link to this heading">¶</a></h3>
+<span id="id14"></span><h3>Security Issues<a class="headerlink" href="#release-notes-v0-37-0-security-issues" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">custom_token</span></code> authentication mechanism no longer accepts the <code class="docutils literal notranslate"><span class="pre">local</span></code>
 channel, which checks a static mock token and needs no instance. The Helm chart
@@ -1294,7 +1275,7 @@ mechanism is <code class="docutils literal notranslate"><span class="pre">mock_t
 </ul>
 </section>
 <section id="release-notes-v0-37-0-bug-fixes">
-<span id="id14"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-37-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id15"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-37-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A request whose authentication could not be completed because IBM Cloud was
 unreachable, timed out, or returned a server error now fails with <code class="docutils literal notranslate"><span class="pre">HTTP</span> <span class="pre">503</span></code>
@@ -1338,11 +1319,11 @@ the header, instead of an internal server error.</p></li>
 <section id="v0-36-0">
 <span id="release-notes-v0-36-0"></span><h2>v0.36.0<a class="headerlink" href="#v0-36-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-36-0-prelude">
-<span id="id15"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-36-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id16"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-36-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.36.0</span></code> updates the pinned <code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime</span></code> requirement to <code class="docutils literal notranslate"><span class="pre">0.49.0</span></code> and refreshes the client, gateway and test dependency groups. The rest of the release is internal platform work and is not part of the public surface; upgrading is optional for users of the Python client.</p>
 </section>
 <section id="release-notes-v0-36-0-upgrade-notes">
-<span id="id16"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-36-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id17"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-36-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime</span></code> is now required at <code class="docutils literal notranslate"><span class="pre">0.49.0</span></code> (raised from
 <code class="docutils literal notranslate"><span class="pre">0.47.0</span></code>). Environments that pin the client’s transitive dependencies
@@ -1353,11 +1334,11 @@ should widen the constraint accordingly.</p></li>
 <section id="v0-35-1">
 <span id="release-notes-v0-35-1"></span><h2>v0.35.1<a class="headerlink" href="#v0-35-1" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-35-1-prelude">
-<span id="id17"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-35-1-prelude" title="Link to this heading">¶</a></h3>
+<span id="id18"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-35-1-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.35.1</span></code> is a bug-fix release with a few improvements over <code class="docutils literal notranslate"><span class="pre">v0.35.0</span></code>; upgrading is advised but not required. <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/v1/jobs/provider</span></code> now scopes its results to the requested provider, running a Qiskit Function with a large batch of arguments no longer fails with a <code class="docutils literal notranslate"><span class="pre">500</span></code> error, and <code class="docutils literal notranslate"><span class="pre">get_runtime_service()</span></code> is now compatible with VPE configurations. The author of a provider function is also now treated as an admin of that function for the provider operations, so an automated publisher can manage the functions it uploads.</p>
 </section>
 <section id="release-notes-v0-35-1-upgrade-notes">
-<span id="id18"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-35-1-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id19"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-35-1-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Two new settings, both also exposed as chart values under
 <code class="docutils literal notranslate"><span class="pre">gateway.application.limits</span></code>: <code class="docutils literal notranslate"><span class="pre">MAX_REQUEST_BODY_SIZE_MB</span></code>
@@ -1380,7 +1361,7 @@ access that worked before is unaffected.</p>
 </ul>
 </section>
 <section id="release-notes-v0-35-1-bug-fixes">
-<span id="id19"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-35-1-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id20"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-35-1-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Running a Qiskit Function with a large batch of arguments no longer fails with
 <code class="docutils literal notranslate"><span class="pre">500</span> <span class="pre">Internal</span> <span class="pre">server</span> <span class="pre">error</span></code>. The gateway now accepts request bodies of up to
@@ -1425,11 +1406,11 @@ against the job’s own provider and is unchanged.</p></li>
 <section id="v0-35-0">
 <span id="release-notes-v0-35-0"></span><h2>v0.35.0<a class="headerlink" href="#v0-35-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-35-0-prelude">
-<span id="id20"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-35-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id21"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-35-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.35.0</span></code> is a feature release that adds argument validation for Qiskit Functions: functions can now declare a JSON Schema for their arguments and the gateway validates submissions before any compute is used, with a new <code class="docutils literal notranslate"><span class="pre">validate_arguments</span></code> client method for pre-flight checks. The <code class="docutils literal notranslate"><span class="pre">QiskitFunction.schema</span></code> field has been renamed to <code class="docutils literal notranslate"><span class="pre">arguments_schema</span></code>. This release also removes the deprecated <code class="docutils literal notranslate"><span class="pre">name</span></code> parameter from <code class="docutils literal notranslate"><span class="pre">ServerlessClient</span></code> and bumps the <code class="docutils literal notranslate"><span class="pre">ray-node</span></code> default Python version to 3.12.</p>
 </section>
 <section id="release-notes-v0-35-0-new-features">
-<span id="id21"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-35-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id22"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-35-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Qiskit Functions can now declare the arguments they accept as a JSON Schema, and the gateway validates submitted
 arguments against it before any compute is used. Previously a function given bad input failed mid-execution, after
@@ -1490,7 +1471,7 @@ arguments a function expects can be inspected even by callers who did not upload
 </ul>
 </section>
 <section id="release-notes-v0-35-0-upgrade-notes">
-<span id="id22"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-35-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id23"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-35-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">QiskitFunction.schema</span></code> has been renamed to <code class="docutils literal notranslate"><span class="pre">arguments_schema</span></code> and its type changed from <code class="docutils literal notranslate"><span class="pre">Optional[str]</span></code> to
 <code class="docutils literal notranslate"><span class="pre">Optional[Union[Dict[str,</span> <span class="pre">Any],</span> <span class="pre">bool]]</span></code>. The old field was never read by the client nor sent to the gateway, so
@@ -1563,7 +1544,7 @@ account) is unaffected by this change.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-35-0-bug-fixes">
-<span id="id23"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-35-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id24"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-35-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Requesting a job that does not exist through <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/v1/jobs/{job_id}/</span></code>
 now returns HTTP 404 with a <code class="docutils literal notranslate"><span class="pre">Job</span> <span class="pre">[job_id]</span> <span class="pre">not</span> <span class="pre">found</span></code> message instead of
@@ -1575,11 +1556,11 @@ triggers, so <code class="docutils literal notranslate"><span class="pre">Job.Do
 <section id="v0-34-0">
 <span id="release-notes-v0-34-0"></span><h2>v0.34.0<a class="headerlink" href="#v0-34-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-34-0-prelude">
-<span id="id24"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-34-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id25"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-34-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.34.0</span></code> makes <code class="docutils literal notranslate"><span class="pre">ray</span></code> an optional client dependency (install with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">qiskit-serverless[ray]</span></code> when needed), raises the minimum Qiskit version to 2.2, and removes the previously deprecated <code class="docutils literal notranslate"><span class="pre">widget()</span></code> interface and <code class="docutils literal notranslate"><span class="pre">qiskit_serverless.visualization</span></code> module. GPU scheduling is now configured via a <code class="docutils literal notranslate"><span class="pre">gpu</span></code> flag on the <code class="docutils literal notranslate"><span class="pre">Program</span></code> model, replacing the provider allowlist. This release also deprecates the <code class="docutils literal notranslate"><span class="pre">distribute_task</span></code>, <code class="docutils literal notranslate"><span class="pre">get</span></code>, <code class="docutils literal notranslate"><span class="pre">put</span></code>, and <code class="docutils literal notranslate"><span class="pre">get_refs_by_status</span></code> helpers in favour of their Ray equivalents, and includes a range of client bug fixes and UX improvements.</p>
 </section>
 <section id="release-notes-v0-34-0-new-features">
-<span id="id25"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-34-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id26"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-34-0-new-features" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Added a <code class="docutils literal notranslate"><span class="pre">gpu</span></code> boolean field to the <code class="docutils literal notranslate"><span class="pre">Program</span></code> model. When a program is
 owned by a provider and has <code class="docutils literal notranslate"><span class="pre">gpu</span></code> enabled, jobs run from that program are
@@ -1589,7 +1570,7 @@ configuration instead of a per-program flag.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-34-0-upgrade-notes">
-<span id="id26"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-34-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id27"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-34-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cotengrust==0.2.0</span></code> is now included in the dynamic dependencies allowlist
 bundled in the Ray runner image. Qiskit Functions that declare <code class="docutils literal notranslate"><span class="pre">cotengrust</span></code>
@@ -1644,7 +1625,7 @@ module (deprecated in 0.33.0) has been completely removed from the package.</p><
 </ul>
 </section>
 <section id="release-notes-v0-34-0-deprecation-notes">
-<span id="id27"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-34-0-deprecation-notes" title="Link to this heading">¶</a></h3>
+<span id="id28"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-34-0-deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">distribute_task</span></code> decorator and the <code class="docutils literal notranslate"><span class="pre">get</span></code>, <code class="docutils literal notranslate"><span class="pre">put</span></code> and
 <code class="docutils literal notranslate"><span class="pre">get_refs_by_status</span></code> helper functions have been deprecated and will be
@@ -1713,7 +1694,7 @@ For more details, see the
 </ul>
 </section>
 <section id="release-notes-v0-34-0-bug-fixes">
-<span id="id28"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-34-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id29"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-34-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fixed <code class="xref py py-meth docutils literal notranslate"><span class="pre">status()</span></code> returning <code class="docutils literal notranslate"><span class="pre">RUNNING</span></code>
 for jobs that report a <code class="docutils literal notranslate"><span class="pre">sub_status</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">RUNNING:</span> <span class="pre">MAPPING</span></code>). The
@@ -1759,11 +1740,11 @@ exception message so the real cause is visible to the caller.</p>
 <section id="v0-33-0">
 <span id="release-notes-v0-33-0"></span><h2>v0.33.0<a class="headerlink" href="#v0-33-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-33-0-prelude">
-<span id="id29"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-33-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id30"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-33-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.33.0</span></code> is a feature release that expands the <code class="docutils literal notranslate"><span class="pre">IBMServerlessClient</span></code> with methods to inspect IBM Quantum backends and runtime usage through the Qiskit IBM Runtime service, and adds pre-flight validation to <code class="docutils literal notranslate"><span class="pre">run()</span></code> so that quota and backend-access problems surface immediately instead of after a silent queue wait. Cloud (instance) authentication now goes through <code class="docutils literal notranslate"><span class="pre">QiskitRuntimeService</span></code> to align with the Qiskit Runtime APIs. This release also deprecates the Jupyter <code class="docutils literal notranslate"><span class="pre">widget()</span></code> interface, the unused client <code class="docutils literal notranslate"><span class="pre">name</span></code> parameter, and the <code class="docutils literal notranslate"><span class="pre">qiskit_serverless.visualization</span></code> module, updates dependencies, and fixes a couple of bugs from 0.32.0.</p>
 </section>
 <section id="release-notes-v0-33-0-new-features">
-<span id="id30"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-33-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id31"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-33-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p><a class="reference internal" href="stubs/qiskit_serverless.core.IBMServerlessClient.html#qiskit_serverless.core.IBMServerlessClient" title="qiskit_serverless.core.IBMServerlessClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">IBMServerlessClient</span></code></a> now exposes several methods that wrap the Qiskit IBM Runtime
 <code class="docutils literal notranslate"><span class="pre">QiskitRuntimeService</span></code> API to interact with IBM Quantum backends:</p>
@@ -1803,7 +1784,7 @@ at least one backend (result cached). Raises <a class="reference internal" href=
 </ul>
 </section>
 <section id="release-notes-v0-33-0-upgrade-notes">
-<span id="id31"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-33-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id32"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-33-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">qiskit-addon-aqc-tensor</span></code> package bundled in the Ray runner image has
 been updated from <code class="docutils literal notranslate"><span class="pre">0.2.0</span></code> to <code class="docutils literal notranslate"><span class="pre">0.3.0</span></code> (installed with the <code class="docutils literal notranslate"><span class="pre">quimb-jax</span></code>
@@ -1863,7 +1844,7 @@ credential management.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-33-0-deprecation-notes">
-<span id="id32"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-33-0-deprecation-notes" title="Link to this heading">¶</a></h3>
+<span id="id33"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-33-0-deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">name</span></code> parameter in <a class="reference internal" href="stubs/qiskit_serverless.core.BaseClient.html#qiskit_serverless.core.BaseClient" title="qiskit_serverless.core.BaseClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseClient</span></code></a>, <a class="reference internal" href="stubs/qiskit_serverless.core.ServerlessClient.html#qiskit_serverless.core.ServerlessClient" title="qiskit_serverless.core.ServerlessClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">ServerlessClient</span></code></a>, and
 <a class="reference internal" href="stubs/qiskit_serverless.core.IBMServerlessClient.html#qiskit_serverless.core.IBMServerlessClient" title="qiskit_serverless.core.IBMServerlessClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">IBMServerlessClient</span></code></a> is deprecated and will be removed in a future release.
@@ -1888,7 +1869,7 @@ will also be removed at that time.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-33-0-bug-fixes">
-<span id="id33"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-33-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id34"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-33-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fixed authentication failures for IBM Cloud instances in regions other than the
 gateway’s default region (for example <code class="docutils literal notranslate"><span class="pre">eu-de</span></code>). During authentication the gateway
@@ -1917,11 +1898,11 @@ read path matches where the function writes.</p></li>
 <section id="v0-32-0">
 <span id="release-notes-v0-32-0"></span><h2>v0.32.0<a class="headerlink" href="#v0-32-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-32-0-prelude">
-<span id="id34"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-32-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id35"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-32-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.32.0</span></code> is a feature release that improves telemetry collection, updates dependencies and drops Python 3.9 support. Additionally, it fixes a couple of bugs from 0.31.0.</p>
 </section>
 <section id="release-notes-v0-32-0-upgrade-notes">
-<span id="id35"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-32-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id36"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-32-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Job time limiting is now enforced while a job is in the <code class="docutils literal notranslate"><span class="pre">PENDING</span></code> or <code class="docutils literal notranslate"><span class="pre">RUNNING</span></code>
 state, rather than being applied once when the job is first queued. This means
@@ -1949,7 +1930,7 @@ their local installation before using this release:</p>
 </ul>
 </section>
 <section id="release-notes-v0-32-0-bug-fixes">
-<span id="id36"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-32-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id37"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-32-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The <code class="xref py py-meth docutils literal notranslate"><span class="pre">Job.error_message()</span></code> method now correctly returns error details for jobs
 that use the events-based error reporting introduced in a previous release, while
@@ -1957,7 +1938,7 @@ remaining backward compatible with jobs whose errors were stored in the legacy f
 </ul>
 </section>
 <section id="release-notes-v0-32-0-other-notes">
-<span id="id37"></span><h3>Other Notes<a class="headerlink" href="#release-notes-v0-32-0-other-notes" title="Link to this heading">¶</a></h3>
+<span id="id38"></span><h3>Other Notes<a class="headerlink" href="#release-notes-v0-32-0-other-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Internal improvements to telemetry collection and observability infrastructure,
 including better integration of OpenTelemetry instrumentation across the API layer.</p></li>
@@ -1965,13 +1946,13 @@ including better integration of OpenTelemetry instrumentation across the API lay
 </section>
 </section>
 <section id="release-notes-0-31-0">
-<span id="id38"></span><h2>0.31.0<a class="headerlink" href="#release-notes-0-31-0" title="Link to this heading">¶</a></h2>
+<span id="id39"></span><h2>0.31.0<a class="headerlink" href="#release-notes-0-31-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-0-31-0-prelude">
-<span id="id39"></span><h3>Prelude<a class="headerlink" href="#release-notes-0-31-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id40"></span><h3>Prelude<a class="headerlink" href="#release-notes-0-31-0-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.31.0</span></code> introduces error event tracking for Qiskit Functions, structured JSON logging across all components, and a range of scheduler observability and reliability improvements.</p>
 </section>
 <section id="release-notes-0-31-0-new-features">
-<span id="id40"></span><h3>New Features<a class="headerlink" href="#release-notes-0-31-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id41"></span><h3>New Features<a class="headerlink" href="#release-notes-0-31-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Added comprehensive error tracking and event management capabilities for Qiskit Functions.
 This feature enables function developers to send custom error events via <code class="xref py py-func docutils literal notranslate"><span class="pre">send_error()</span></code>
@@ -2181,7 +2162,7 @@ retrieved in bulk for comprehensive debugging. Each event is represented by a
 </ul>
 </section>
 <section id="release-notes-0-31-0-upgrade-notes">
-<span id="id41"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-0-31-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id42"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-0-31-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The gateway, scheduler, and core components now emit structured JSON logs by default.
 Operators using log aggregation tools (e.g. Elasticsearch, Splunk) will see log lines
@@ -2207,11 +2188,11 @@ their local installation before using this release:</p>
 <section id="v0-30-1">
 <span id="release-notes-v0-30-1"></span><h2>v0.30.1<a class="headerlink" href="#v0-30-1" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-30-1-prelude">
-<span id="id42"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-30-1-prelude" title="Link to this heading">¶</a></h3>
+<span id="id43"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-30-1-prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.30.1</span></code> is a small patch release that fixes a minor client issue, introduces a series of API/Gateway/Scheduler improvements that increase the health of the deployed service, and updates the base image with the newest dependency versions.</p>
 </section>
 <section id="release-notes-v0-30-1-bug-fixes">
-<span id="id43"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-30-1-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id44"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-30-1-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fixed gateway triggering out of memory errors when downloading a big file. Now, the download uses a 64Kb stream buffer 
 that prevents it from crashing.</p></li>
@@ -2225,11 +2206,11 @@ The method now correctly raises a <a class="reference internal" href="stubs/qisk
 <section id="v0-30-0">
 <span id="release-notes-v0-30-0"></span><h2>v0.30.0<a class="headerlink" href="#v0-30-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-30-0-prelude">
-<span id="id44"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-30-0-prelude" title="Link to this heading">¶</a></h3>
+<span id="id45"></span><h3>Prelude<a class="headerlink" href="#release-notes-v0-30-0-prelude" title="Link to this heading">¶</a></h3>
 <p>The main feature in this release is the major refactor in logs to differentiate between provider logs and user logs and optimize storage. The logs are now stored in COS while keeping backward compatibility.</p>
 </section>
 <section id="release-notes-v0-30-0-new-features">
-<span id="id45"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-30-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id46"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-30-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">qiskit-serverless</span></code> Python library added two new utilities, <code class="xref py py-func docutils literal notranslate"><span class="pre">get_logger()</span></code>
 and <code class="xref py py-func docutils literal notranslate"><span class="pre">get_provider_logger()</span></code>, available to Qiskit Function developers.
@@ -2290,7 +2271,7 @@ by the platform.</p>
 </ul>
 </section>
 <section id="release-notes-v0-30-0-upgrade-notes">
-<span id="id46"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-30-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id47"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-30-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Added a new <code class="docutils literal notranslate"><span class="pre">version</span></code> field to the <code class="docutils literal notranslate"><span class="pre">Program</span></code> Django model. This field is used to track the version of the program (function).</p></li>
 </ul>
@@ -2350,7 +2331,7 @@ API now accepts a dynamic configuration system that allows changing application 
 </ul>
 </section>
 <section id="release-notes-v0-30-0-deprecation-notes">
-<span id="id47"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-30-0-deprecation-notes" title="Link to this heading">¶</a></h3>
+<span id="id48"></span><h3>Deprecation Notes<a class="headerlink" href="#release-notes-v0-30-0-deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">&#64;distribute_qiskit_function</span></code> decorator has been deprecated and will
 be removed in following releases. The decorator was designed for remote
@@ -2359,7 +2340,7 @@ serverless clients through the <code class="docutils literal notranslate"><span 
 </ul>
 </section>
 <section id="release-notes-v0-30-0-bug-fixes">
-<span id="id48"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-30-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id49"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-30-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>Fixed a bug in the function versioning workflow where the version set upon function creation
 couldn’t be uploaded to the platform, stored in the database, or retrieved upon function retrieval.
@@ -2403,7 +2384,7 @@ arguments. After the fix, the data paths are resolved correctly, and no error is
 <section id="v0-29-0">
 <span id="release-notes-v0-29-0"></span><h2>v0.29.0<a class="headerlink" href="#v0-29-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-29-0-upgrade-notes">
-<span id="id49"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-29-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id50"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-29-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Refactored storage service initialization to accept <code class="docutils literal notranslate"><span class="pre">Program</span></code> model instances
 instead of individual parameters. The <code class="docutils literal notranslate"><span class="pre">FileStorage</span></code> and <code class="docutils literal notranslate"><span class="pre">ArgumentsStorage</span></code>
@@ -2434,7 +2415,7 @@ and a CRN is present, the system defaults to <code class="docutils literal notra
 </ul>
 </section>
 <section id="release-notes-v0-29-0-bug-fixes">
-<span id="id50"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-29-0-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id51"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-29-0-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fixed a bug in the json decoder that would crop the response details to the first character when
 gateway errors were raised. This utility now forwards the full error message to the raised
@@ -2464,7 +2445,7 @@ storage path resolution when users have multiple functions with the same title.<
 <section id="v0-28-0">
 <span id="release-notes-v0-28-0"></span><h2>v0.28.0<a class="headerlink" href="#v0-28-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-28-0-new-features">
-<span id="id51"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-28-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id52"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-28-0-new-features" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><a class="reference internal" href="stubs/qiskit_serverless.core.IBMServerlessClient.html#qiskit_serverless.core.IBMServerlessClient" title="qiskit_serverless.core.IBMServerlessClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">IBMServerlessClient</span></code></a>  now supports custom gateway host URLs through the <code class="docutils literal notranslate"><span class="pre">host</span></code> parameter.
 This allows for a more streamlined testing of the client connecting to non-production gateways.</p></li>
@@ -2477,7 +2458,7 @@ This allows for a more streamlined testing of the client connecting to non-produ
 <section id="v0-27-1">
 <span id="release-notes-v0-27-1"></span><h2>v0.27.1<a class="headerlink" href="#v0-27-1" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-27-1-upgrade-notes">
-<span id="id52"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-27-1-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id53"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-27-1-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The scheduling logic that was managing non GPU and GPU jobs was improved.
 Now the scheduler manages both type of jobs independently so
@@ -2488,7 +2469,7 @@ you can adjust separately where each of these jobs are run.</p></li>
 </ul>
 </section>
 <section id="release-notes-v0-27-1-bug-fixes">
-<span id="id53"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-27-1-bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="id54"></span><h3>Bug Fixes<a class="headerlink" href="#release-notes-v0-27-1-bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fixed a bug in the scheduler that was preventing it from
 stopping jobs automatically after the timeout threshold specified
@@ -2499,7 +2480,7 @@ with the environment variable <code class="docutils literal notranslate"><span c
 <section id="v0-27-0">
 <span id="release-notes-v0-27-0"></span><h2>v0.27.0<a class="headerlink" href="#v0-27-0" title="Link to this heading">¶</a></h2>
 <section id="release-notes-v0-27-0-new-features">
-<span id="id54"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-27-0-new-features" title="Link to this heading">¶</a></h3>
+<span id="id55"></span><h3>New Features<a class="headerlink" href="#release-notes-v0-27-0-new-features" title="Link to this heading">¶</a></h3>
 <ul>
 <li><p>A new utility <code class="docutils literal notranslate"><span class="pre">get_runtime_service()</span></code> is now available to simplify the instantiation of
 a <code class="docutils literal notranslate"><span class="pre">QiskitRuntimeService</span></code> within a function. It automatically pulls credentials from environment
@@ -2564,7 +2545,7 @@ For example:</p>
 </ul>
 </section>
 <section id="release-notes-v0-27-0-upgrade-notes">
-<span id="id55"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-27-0-upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="id56"></span><h3>Upgrade Notes<a class="headerlink" href="#release-notes-v0-27-0-upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Added a new AccessPolicy for User model to be able to allow or
 not the access to the service by the <code class="docutils literal notranslate"><span class="pre">is_active</span></code> parameter.</p></li>
@@ -2681,6 +2662,7 @@ specific jobs. For example:</p>
             <ul>
 <li><a class="reference internal" href="#">Release Notes</a><ul>
 <li><a class="reference internal" href="#upcoming-qiskit-serverless-release">Upcoming Qiskit Serverless release</a><ul>
+<li><a class="reference internal" href="#prelude">Prelude</a></li>
 <li><a class="reference internal" href="#new-features">New Features</a></li>
 <li><a class="reference internal" href="#upgrade-notes">Upgrade Notes</a></li>
 <li><a class="reference internal" href="#deprecation-notes">Deprecation Notes</a></li>
@@ -2695,7 +2677,7 @@ specific jobs. For example:</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#v0-38-0">v0.38.0</a><ul>
-<li><a class="reference internal" href="#prelude">Prelude</a></li>
+<li><a class="reference internal" href="#release-notes-v0-38-0-prelude">Prelude</a></li>
 <li><a class="reference internal" href="#release-notes-v0-38-0-new-features">New Features</a></li>
 <li><a class="reference internal" href="#release-notes-v0-38-0-upgrade-notes">Upgrade Notes</a></li>
 <li><a class="reference internal" href="#release-notes-v0-38-0-deprecation-notes">Deprecation Notes</a></li>
@@ -2802,7 +2784,7 @@ specific jobs. For example:</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=3bda8724"></script>
+</div><script src="_static/documentation_options.js?v=ee774964"></script>
     <script src="_static/doctools.js?v=9a2dae69"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
