@@ -1,0 +1,8 @@
+---
+deprecations:
+  - |
+    Running a function on the Ray runner now returns a deprecation warning, raised by
+    recent clients as a Python ``DeprecationWarning``. Ray is a deprecated execution
+    platform; migrate custom functions to the Fleets runner with
+    ``QiskitFunction(..., runner="fleets")``, and ask the maintainer to migrate a
+    provider function.

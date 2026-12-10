@@ -1,0 +1,9 @@
+---
+upgrade:
+  - |
+    ``ce.fleetsDefaultImage`` now defaults to the CPU-only ``fleet-selector``, and the
+    new ``ce.fleetsDefaultGpuImage`` (env var ``FLEETS_DEFAULT_GPU_IMAGE``) defaults to
+    ``fleet-selector-gpu``. A deployment that sets ``ce.fleetsDefaultImage`` explicitly
+    must now also set ``ce.fleetsDefaultGpuImage``, pointing it at a CPU runtime. A job
+    on a GPU compute profile is refused at submit if ``FLEETS_DEFAULT_GPU_IMAGE`` is
+    unset, rather than silently falling back to the CPU image.

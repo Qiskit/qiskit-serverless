@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The gateway and the fleet-selector image now require ``qiskit>=2.6.3``, raised from
+    ``2.2``.

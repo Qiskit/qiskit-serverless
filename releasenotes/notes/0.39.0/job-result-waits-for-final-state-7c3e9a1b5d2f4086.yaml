@@ -1,0 +1,20 @@
+---
+features:
+  - |
+    :meth:`~qiskit_serverless.core.job.Job.result` now retries on short network errors
+    and ``429``, ``502``, ``503`` or ``504`` answers, and takes a new ``timeout``
+    argument that raises ``TimeoutError`` without cancelling the job::
+
+        job.result(timeout=600)
+upgrade:
+  - |
+    :meth:`~qiskit_serverless.core.job.Job.result` now checks with increasing backoff
+    by default instead of a fixed 30-second interval, so a short job returns within
+    seconds. ``cadence`` still sets a fixed interval, and ``verbose=True`` now prints
+    status changes instead of a counter.
+deprecations:
+  - |
+    The ``maxwait`` argument of :meth:`~qiskit_serverless.core.job.Job.result` is
+    deprecated. Use ``timeout`` instead, which sets the wait in seconds and raises
+    ``TimeoutError`` when it runs out. ``maxwait`` and ``timeout`` together raise
+    ``ValueError``.

@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    The Fleets selector image now installs ``openblas-serial``, fixing a function that
+    calls SBD, which previously failed at import with
+    ``libopenblas.so.0: cannot open shared object file``.

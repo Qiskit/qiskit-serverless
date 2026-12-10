@@ -1,0 +1,7 @@
+---
+upgrade:
+  - |
+    ``GET /jobs`` filtered by ``function`` without ``provider`` now answers 404 unless the
+    caller owns a custom function with that title. It previously answered 200 if any function
+    with that title existed, including one owned by another user. A caller filtering by the
+    title of a provider function must also send ``provider``.

@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The dynamic dependency allowlist now carries ``qiskit-fermions==0.4.1``, raised from
+    ``0.2.0``.

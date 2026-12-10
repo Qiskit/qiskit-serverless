@@ -1,9 +1,0 @@
----
-fixes:
-  - |
-    :meth:`.ServerlessClient.file_download` and the gateway ``files/download`` endpoint now
-    accept a ``sub_path`` parameter, matching :meth:`~qiskit_serverless.ServerlessClient.files`,
-    :meth:`~qiskit_serverless.ServerlessClient.file_upload`, and
-    :meth:`~qiskit_serverless.ServerlessClient.file_delete`. Previously a file stored in a
-    sub-directory (for example one written by a job under a job-id folder) could be listed with
-    ``sub_path`` but not downloaded, since the download endpoint had no equivalent parameter.

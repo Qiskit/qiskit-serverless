@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    :meth:`.ServerlessClient.file_download` now accepts a ``sub_path`` parameter,
+    matching :meth:`~qiskit_serverless.ServerlessClient.files`,
+    :meth:`~qiskit_serverless.ServerlessClient.file_upload`, and
+    :meth:`~qiskit_serverless.ServerlessClient.file_delete`. Previously a file in a
+    sub-directory could be listed with ``sub_path`` but not downloaded.
