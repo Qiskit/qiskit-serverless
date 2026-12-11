@@ -304,14 +304,14 @@
         <article role="main" id="furo-main-content">
           <section id="release-notes">
 <span id="id1"></span><h1>Release Notes<a class="headerlink" href="#release-notes" title="Link to this heading">¶</a></h1>
-<section id="upcoming-qiskit-serverless-release">
-<span id="release-notes-upcoming-qiskit-serverless-release"></span><h2>Upcoming Qiskit Serverless release<a class="headerlink" href="#upcoming-qiskit-serverless-release" title="Link to this heading">¶</a></h2>
+<section id="v0-39-0">
+<span id="release-notes-v0-39-0"></span><h2>v0.39.0<a class="headerlink" href="#v0-39-0" title="Link to this heading">¶</a></h2>
 <section id="prelude">
-<span id="release-notes-upcoming-qiskit-serverless-release-prelude"></span><h3>Prelude<a class="headerlink" href="#prelude" title="Link to this heading">¶</a></h3>
+<span id="release-notes-v0-39-0-prelude"></span><h3>Prelude<a class="headerlink" href="#prelude" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">qiskit_serverless</span> <span class="pre">v0.39.0</span></code> splits the Fleets runtime into a CPU-only <code class="docutils literal notranslate"><span class="pre">fleet-selector</span></code> image and a new <code class="docutils literal notranslate"><span class="pre">fleet-selector-gpu</span></code> image, and the Fleets runner now picks between them from the job’s compute profile, so a CPU job no longer pulls the CUDA stack. <code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> gets retries, a shorter default wait for short jobs, and a new <code class="docutils literal notranslate"><span class="pre">timeout</span></code> argument, deprecating <code class="docutils literal notranslate"><span class="pre">maxwait</span></code>. Fleets jobs are now also blocked at the instance level, and a Fleets job’s results, logs, and arguments are read from the storage location saved when the job was created, rather than being rebuilt from the function’s current configuration. The minimum supported Python version is now 3.11, and the minimum <code class="docutils literal notranslate"><span class="pre">qiskit</span></code> and <code class="docutils literal notranslate"><span class="pre">ray</span></code> versions are raised to <code class="docutils literal notranslate"><span class="pre">2.6.3</span></code> and <code class="docutils literal notranslate"><span class="pre">2.61</span></code>.</p>
 </section>
 <section id="new-features">
-<span id="release-notes-upcoming-qiskit-serverless-release-new-features"></span><h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">¶</a></h3>
+<span id="release-notes-v0-39-0-new-features"></span><h3>New Features<a class="headerlink" href="#new-features" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The Helm chart can now turn on the IBM Cloud App Configuration client for the gateway
 and the scheduler, under <code class="docutils literal notranslate"><span class="pre">gateway.application.appConfig</span></code> and
@@ -338,7 +338,7 @@ changes instead of a counter.</p>
 </ul>
 </section>
 <section id="upgrade-notes">
-<span id="release-notes-upcoming-qiskit-serverless-release-upgrade-notes"></span><h3>Upgrade Notes<a class="headerlink" href="#upgrade-notes" title="Link to this heading">¶</a></h3>
+<span id="release-notes-v0-39-0-upgrade-notes"></span><h3>Upgrade Notes<a class="headerlink" href="#upgrade-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The client now requires <code class="docutils literal notranslate"><span class="pre">numpy&gt;=2.4.6</span></code>, <code class="docutils literal notranslate"><span class="pre">ipython&gt;=9.19.1</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">importlib-metadata&gt;=10.2.0</span></code>, raised from <code class="docutils literal notranslate"><span class="pre">numpy&gt;=2.2.6</span></code>, <code class="docutils literal notranslate"><span class="pre">ipython&gt;=8.39.0</span></code>, and
@@ -386,7 +386,7 @@ title of a provider function must also send <code class="docutils literal notran
 </ul>
 </section>
 <section id="deprecation-notes">
-<span id="release-notes-upcoming-qiskit-serverless-release-deprecation-notes"></span><h3>Deprecation Notes<a class="headerlink" href="#deprecation-notes" title="Link to this heading">¶</a></h3>
+<span id="release-notes-v0-39-0-deprecation-notes"></span><h3>Deprecation Notes<a class="headerlink" href="#deprecation-notes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>The <code class="docutils literal notranslate"><span class="pre">maxwait</span></code> argument of <code class="xref py py-meth docutils literal notranslate"><span class="pre">result()</span></code> is
 deprecated. Use <code class="docutils literal notranslate"><span class="pre">timeout</span></code> instead, which sets the wait in seconds and raises
@@ -395,7 +395,7 @@ deprecated. Use <code class="docutils literal notranslate"><span class="pre">tim
 </ul>
 </section>
 <section id="bug-fixes">
-<span id="release-notes-upcoming-qiskit-serverless-release-bug-fixes"></span><h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
+<span id="release-notes-v0-39-0-bug-fixes"></span><h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>Fleets jobs are now also blocked when their instance exceeds its total allocation. A blocked
 instance’s queued jobs are held until the block is lifted, its pending and running jobs are
@@ -2661,7 +2661,7 @@ specific jobs. For example:</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Release Notes</a><ul>
-<li><a class="reference internal" href="#upcoming-qiskit-serverless-release">Upcoming Qiskit Serverless release</a><ul>
+<li><a class="reference internal" href="#v0-39-0">v0.39.0</a><ul>
 <li><a class="reference internal" href="#prelude">Prelude</a></li>
 <li><a class="reference internal" href="#new-features">New Features</a></li>
 <li><a class="reference internal" href="#upgrade-notes">Upgrade Notes</a></li>
