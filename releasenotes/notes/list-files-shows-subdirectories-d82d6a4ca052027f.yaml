@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Listing files (``ServerlessClient.files()`` / ``QiskitFunction.list()``) now also shows the
+    names of first-level sub-directories, suffixed with ``"/"`` (e.g. ``"wheels/"``), alongside file
+    names. This lets users discover what sub-paths are available to pass to ``download()`` and
+    ``upload()``. The listing is still one level deep and never recursive: a sub-directory's own
+    contents are only shown by listing again with that name as ``sub_path``.

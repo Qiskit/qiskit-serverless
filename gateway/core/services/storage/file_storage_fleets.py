@@ -78,16 +78,18 @@ class FileStorageFleets:
 
     def get_public_files(self, sub_path: str = "") -> list[str]:
         """
-        This method returns a list of file names following the next rules:
-            - It returns only files from a user or a provider file storage
-            - Directories are excluded
+        This method returns the entries directly under ``sub_path``, one level deep (COS has no
+        real directories, so a "directory" here is just a distinct prefix shared by deeper keys):
+            - It returns only entries from a user or a provider file storage
+            - A sub-directory name is suffixed with ``"/"`` so it can be told apart from a file;
+                its own contents are not listed (never recursive).
 
         Args:
             sub_path (str): optional, already-sanitized relative directory under the public
                 folder to list (e.g. ``"wheels"``). Empty lists the folder root.
 
         Returns:
-            list[str]: list of file names
+            list[str]: file names and directory names (the latter suffixed with ``"/"``)
         """
         safe_sub_path = sanitize_sub_path(sub_path)
         folder = f"{self._public_folder_key}/{safe_sub_path}" if safe_sub_path else self._public_folder_key
@@ -105,12 +107,11 @@ class FileStorageFleets:
                 self._user_bucket,
                 prefix,
             )
-            # Only return files directly under `prefix` (exclude keys in deeper sub-directories),
-            # mirroring the non-recursive listing of the Ray backend. Also hide the wrapper
-            # script(s) the gateway injects into the function-data folder at submit time: the
-            # user never uploaded them and should not see them listed.
-            relative = [k[len(prefix) :] for k in keys]
-            return [r for r in relative if r and "/" not in r and r not in INTERNAL_FUNCTION_FILES]
+            # Also hide the wrapper script(s) the gateway injects into the function-data folder
+            # at submit time: the user never uploaded them and should not see them listed. They
+            # are always root-level keys (no "/"), so they can never collide with a directory name.
+            relative = [k[len(prefix) :] for k in keys if k[len(prefix) :] not in INTERNAL_FUNCTION_FILES]
+            return self._split_files_and_directories(relative)
         except ClientError as e:
             code = e.response.get("Error", {}).get("Code", "")
             if code in self.NOT_FOUND_CODES:
@@ -130,6 +131,27 @@ class FileStorageFleets:
                 e,
             )
             return []
+
+    @staticmethod
+    def _split_files_and_directories(relative_keys: list[str]) -> list[str]:
+        """Turn keys relative to a listing prefix into one level of entries.
+
+        A key with no further "/" is a file at this level, returned as-is. A key with a "/" has
+        a sub-directory at this level: its name (the part before the first "/") is returned once,
+        suffixed with "/", regardless of how many keys share it or how deep they go. Never
+        recursive: nothing after that first "/" is inspected.
+        """
+        directories: dict[str, None] = {}
+        files = []
+        for key in relative_keys:
+            if not key:
+                continue
+            name, separator, _rest = key.partition("/")
+            if separator:
+                directories.setdefault(name, None)
+            else:
+                files.append(name)
+        return files + [f"{name}/" for name in directories]
 
     def get_private_files(self) -> Optional[list[str]]:
         """

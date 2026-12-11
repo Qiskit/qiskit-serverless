@@ -76,19 +76,20 @@ class FileStorageRay(FileStorage):
 
     def get_public_files(self, sub_path: str = "") -> list[str]:
         """
-        This method returns a list of file names following the next rules:
-            - It returns only files from a user or a provider file storage
-            - Directories are excluded
+        This method returns the entries directly under ``sub_path``, one level deep:
+            - It returns only entries from a user or a provider file storage
+            - A sub-directory name is suffixed with ``"/"`` so it can be told apart from a file;
+                its own contents are not listed (never recursive).
 
         Args:
             sub_path (str): optional, already-sanitized relative directory under the public
                 folder to list (e.g. ``"wheels"``). Empty lists the folder root.
 
         Returns:
-            list[str]: list of file names
+            list[str]: file names and directory names (the latter suffixed with ``"/"``)
         """
 
-        return self._get_files_in_path(self.public_path, sub_path)
+        return self._get_entries_in_path(self.public_path, sub_path)
 
     def get_private_files(self) -> list[str]:
         """
@@ -103,11 +104,22 @@ class FileStorageRay(FileStorage):
         return self._get_files_in_path(self.private_path)
 
     def _get_files_in_path(self, folder_path: str, sub_path: str = "") -> list[str]:
-        """Auxiliary method for getting files, optionally within a sanitized sub-directory."""
+        """Auxiliary method for getting files only, optionally within a sanitized sub-directory."""
         safe_sub_path = sanitize_sub_path(sub_path)
         target = os.path.join(folder_path, safe_sub_path) if safe_sub_path else folder_path
         logger.info("[get_files] Listing files in: %s", target)
         return [os.path.basename(path) for path in glob.glob(f"{target}/*") if os.path.isfile(path)]
+
+    def _get_entries_in_path(self, folder_path: str, sub_path: str = "") -> list[str]:
+        """Auxiliary method for getting files and one level of sub-directories (never recursive),
+        optionally within a sanitized sub-directory. A directory name is suffixed with "/"."""
+        safe_sub_path = sanitize_sub_path(sub_path)
+        target = os.path.join(folder_path, safe_sub_path) if safe_sub_path else folder_path
+        entries = []
+        for path in glob.glob(f"{target}/*"):
+            name = os.path.basename(path)
+            entries.append(f"{name}/" if os.path.isdir(path) else name)
+        return entries
 
     def get_public_file(self, file_name: str) -> Optional[Tuple[FileWrapper, str, int]]:
         """
