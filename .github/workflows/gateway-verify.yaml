@@ -37,7 +37,7 @@ jobs:
           echo TOX_ENV=$tox_env >> $GITHUB_ENV
       - name: Install tox
         run: |
-          pip install tox>=4.0.0
+          pip install "tox>=4.0.0,<4.68.4"
       - name: Check migrations
         id: migrations
         run: tox -emigrations
