@@ -32,6 +32,7 @@ See outbox.py and core/services/job_transitions.py for the two real callers.
 
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable
 
@@ -51,6 +52,8 @@ class KafkaSender(BatchSender):
     def __init__(self, producers: KafkaProducers | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._producers = producers or KafkaProducers()
         self._clock = clock
+        # loops in different threads share this sender
+        self._drop_lock = threading.Lock()
         self._dropped = 0  # best effort messages lost since the last warning
         self._last_drop_warning = float("-inf")
 
@@ -106,16 +109,17 @@ class KafkaSender(BatchSender):
     def _drop(self, subject: str | None, error) -> None:
         """A best effort message was lost. Warn at most once per 30 s, with how many were lost since the last
         warning, so a broker that is down does not write a log line per job per second."""
-        self._dropped += 1
-        now = self._clock()
-        if now - self._last_drop_warning >= 30:
-            logger.warning(
-                "%s best effort message(s) dropped since the last warning, last: subject=%s error=%s",
-                self._dropped,
-                subject,
-                error,
-            )
-            self._dropped, self._last_drop_warning = 0, now
+        with self._drop_lock:
+            self._dropped += 1
+            now = self._clock()
+            if now - self._last_drop_warning >= 30:
+                logger.warning(
+                    "%s best effort message(s) dropped since the last warning, last: subject=%s error=%s",
+                    self._dropped,
+                    subject,
+                    error,
+                )
+                self._dropped, self._last_drop_warning = 0, now
 
     def send_batch(self, messages: list[PendingMessage], timeout: float = 5) -> set[int]:
         """Produce every payload, flush each producer once, and return the keys the broker confirmed

@@ -1,9 +1,10 @@
 """In-memory circuit breaker for a scheduler task's outbound sends.
 
-Not persisted: a process restart resets it to closed. The scheduler is single-threaded (one instance
-per task, used only from the main loop), so no locking is needed here.
+Not persisted: a process restart resets it to closed. Loops in different threads share these breakers, so the state
+is only touched holding the lock. Config entries are read before taking it, because a read can query the database.
 """
 
+import threading
 import time
 
 from core.config_key import ConfigKey
@@ -25,35 +26,41 @@ class CircuitBreaker:
     def __init__(self, failure_threshold_key: ConfigKey, pause_seconds_key: ConfigKey):
         self._failure_threshold_key = failure_threshold_key
         self._pause_seconds_key = pause_seconds_key
+        self._lock = threading.Lock()
         self._consecutive_failures = 0
         self._opened_at: float | None = None
 
     @property
     def is_open(self) -> bool:
         """Whether sends should currently be skipped."""
-        if self._opened_at is None:
+        with self._lock:
+            if self._opened_at is None:
+                return False  # closed, which is nearly always: no Config read, so no query
+        pause_seconds = self._pause_seconds()
+        with self._lock:
+            if self._opened_at is None:  # another thread closed it while the pause was being read
+                return False
+            if time.monotonic() - self._opened_at < pause_seconds:
+                return True
+            self._consecutive_failures = 0
+            self._opened_at = None
             return False
-        if time.monotonic() - self._opened_at >= self._pause_seconds():
-            self._reset()
-            return False
-        return True
 
     def record_success(self) -> None:
         """Reset the failure streak after a successful send."""
-        self._consecutive_failures = 0
+        with self._lock:
+            self._consecutive_failures = 0
 
     def record_failure(self) -> None:
         """Count one failed send, opening the breaker once the threshold is reached."""
-        self._consecutive_failures += 1
-        if self._consecutive_failures >= self._failure_threshold() and self._opened_at is None:
-            self._opened_at = time.monotonic()
+        failure_threshold = self._failure_threshold()
+        with self._lock:
+            self._consecutive_failures += 1
+            if self._consecutive_failures >= failure_threshold and self._opened_at is None:
+                self._opened_at = time.monotonic()
 
     def _failure_threshold(self) -> int:
         return Config.get_int(self._failure_threshold_key, default=DEFAULT_FAILURE_THRESHOLD)
 
     def _pause_seconds(self) -> int:
         return Config.get_int(self._pause_seconds_key, default=DEFAULT_PAUSE_SECONDS)
-
-    def _reset(self) -> None:
-        self._consecutive_failures = 0
-        self._opened_at = None
