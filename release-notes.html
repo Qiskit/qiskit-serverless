@@ -309,6 +309,19 @@
 <section id="bug-fixes">
 <span id="release-notes-upcoming-qiskit-serverless-release-bug-fixes"></span><h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p>The client-side runtime quota pre-flight in
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">run()</span></code> now checks
+<code class="docutils literal notranslate"><span class="pre">usage_remaining_ru</span></code> instead of <code class="docutils literal notranslate"><span class="pre">usage_remaining_seconds</span></code>. All plans
+are now billed in resource units (RUs); <code class="docutils literal notranslate"><span class="pre">qiskit-ibm-runtime</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">usage()</span></code> can still report <code class="docutils literal notranslate"><span class="pre">usage_remaining_seconds</span></code> (typically 0, or
+otherwise not meaningful) alongside the RU fields, which previously made
+the check raise or warn incorrectly even when an instance had remaining
+RU quota. The low-usage and zero-quota thresholds are now configured via
+<code class="docutils literal notranslate"><span class="pre">USAGE_LOW_THRESHOLD_RU</span></code> (default 5 RU) and <code class="docutils literal notranslate"><span class="pre">USAGE_ZERO_EPSILON_RU</span></code>
+(default 0.01 RU), replacing the former <code class="docutils literal notranslate"><span class="pre">USAGE_LOW_THRESHOLD_SECONDS</span></code>
+and <code class="docutils literal notranslate"><span class="pre">USAGE_ZERO_EPSILON_SECONDS</span></code> environment variables.</p></li>
+</ul>
+<ul class="simple">
 <li><p>A Fleets custom function that calls <code class="docutils literal notranslate"><span class="pre">ray.init()</span></code> itself (to start its own local Ray
 process) failed with <code class="docutils literal notranslate"><span class="pre">ray.exceptions.AuthenticationError</span></code> on Ray 2.61 and later, because
 <code class="docutils literal notranslate"><span class="pre">RAY_AUTH_MODE=disabled</span></code> was set on the gateway and ray-node images but not on the
