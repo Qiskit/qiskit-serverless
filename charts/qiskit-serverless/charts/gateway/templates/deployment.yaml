@@ -524,8 +524,6 @@ spec:
               value: {{ .Values.application.nodeSelector.cpu | quote }}
             - name: RAY_CLUSTER_GPU_NODE_SELECTOR_LABEL
               value: {{ .Values.application.nodeSelector.gpu | quote }}
-            - name: LIMITS_JOBS_PER_USER
-              value: {{ .Values.application.limits.maxJobsPerUser | quote }}
             - name: LIMITS_MAX_CLUSTERS
               value: {{ .Values.application.limits.maxComputeResources | quote }}
             - name: LIMITS_MAX_GPU_CLUSTERS
