@@ -16,7 +16,9 @@ from .config import load_config, load_metrics
 from .run_dir import ROOT, RUNS, RunDir
 
 # the gateway.limits.active_jobs_per_user Config defaults to 50
-SHARED_USER_LIMIT = 50
+SHARED_USER_ACTIVE_LIMIT = 50
+# the scheduler.limits.running_jobs_per_user Config defaults to 5
+SHARED_USER_RUNNING_LIMIT = 5
 
 
 def log(message: str) -> None:
@@ -55,11 +57,17 @@ def _check(config, scenario) -> None:
         f"size {size} ({function.sizes[size]})"
     )
     # no user waits for the others' jobs, so with long jobs every job of the run can exist at once
-    if scenario.users > SHARED_USER_LIMIT:
+    if scenario.users > SHARED_USER_ACTIVE_LIMIT:
         log(
             f"  up to {scenario.users} jobs of one gateway user at once, so raise the Config "
             f"gateway.limits.active_jobs_per_user above {scenario.users} first. Otherwise submits over the limit "
-            "fail and the rest stay QUEUED."
+            "fail."
+        )
+    if scenario.users > SHARED_USER_RUNNING_LIMIT:
+        log(
+            f"  up to {scenario.users} jobs of one gateway user running at once, so raise the Config "
+            f"scheduler.limits.running_jobs_per_user to {scenario.users} or more first. Otherwise only "
+            f"{SHARED_USER_RUNNING_LIMIT} run at a time and the rest stay QUEUED."
         )
     if scenario.users > limits.max_jobs or scenario.users > limits.max_users:
         raise SystemExit(
