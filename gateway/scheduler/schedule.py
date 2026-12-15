@@ -351,10 +351,10 @@ def get_jobs_to_schedule_fair_share(
     """At most slots queued jobs, taken in rounds: the oldest job of every user before the second of any.
 
     The users who waited longest go first. A user takes at most jobs_per_user minus their running jobs, which
-    defaults to LIMITS_JOBS_PER_USER, and a Ray user at most one job per call.
+    defaults to the scheduler.limits.running_jobs_per_user Config, and a Ray user at most one job per call.
     """
     if jobs_per_user is None:
-        jobs_per_user = settings.LIMITS_JOBS_PER_USER
+        jobs_per_user = Config.get_int(ConfigKey.RUNNING_JOBS_PER_USER)
 
     # filler jobs are not user demand, so they do not use up their author's limit
     running = dict(
@@ -366,8 +366,10 @@ def get_jobs_to_schedule_fair_share(
     )
 
     # the budget below drops them too, but excluding them here keeps their queued jobs out of the query
-    users_at_max_capacity = [author for author, count in running.items() if count >= jobs_per_user]
-    queued = Job.objects.filter(status=Job.QUEUED, gpu=gpu, runner=runner).exclude(author__in=users_at_max_capacity)
+    users_at_max_running_capacity = [author for author, count in running.items() if count >= jobs_per_user]
+    queued = Job.objects.filter(status=Job.QUEUED, gpu=gpu, runner=runner).exclude(
+        author__in=users_at_max_running_capacity
+    )
     blocked = blocked_jobs_filter() if runner == Program.FLEETS else None
     if blocked is not None:
         # held in QUEUED, and never picked: a picked job would take a slot it cannot use
