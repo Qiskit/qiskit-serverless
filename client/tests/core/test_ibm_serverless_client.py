@@ -25,8 +25,8 @@ from qiskit.providers.exceptions import QiskitBackendNotFoundError
 
 from qiskit_serverless import IBMServerlessClient
 from qiskit_serverless.core.constants import (
-    USAGE_LOW_THRESHOLD_SECONDS,
-    USAGE_ZERO_EPSILON_SECONDS,
+    USAGE_LOW_THRESHOLD_RU,
+    USAGE_ZERO_EPSILON_RU,
 )
 from qiskit_serverless.core.enums import Channel
 from qiskit_serverless.exception import QiskitServerlessException
@@ -495,7 +495,7 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_unlimited_plan_no_action(self, mock_file_path, mock_verify, mock_list_instances):
-        """When usage() returns no remaining-seconds key, the plan is unlimited → no warn/raise."""
+        """When usage() returns no remaining-RU key, the plan is unlimited → no warn/raise."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
         client._service.usage = MagicMock(return_value={})  # no quota keys → unlimited
 
@@ -507,11 +507,11 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_raises_when_zero(self, mock_file_path, mock_verify, mock_list_instances):
-        """remaining_seconds <= USAGE_ZERO_EPSILON_SECONDS → QiskitServerlessException that names the
+        """remaining_ru <= USAGE_ZERO_EPSILON_RU → QiskitServerlessException that names the
         bypass_usage_check flag, so the user knows how to submit anyway."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
-        remaining_usage_seconds = float(USAGE_ZERO_EPSILON_SECONDS) / 2  # below epsilon
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": remaining_usage_seconds})
+        remaining_usage_ru = float(USAGE_ZERO_EPSILON_RU) / 2  # below epsilon
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": remaining_usage_ru})
 
         with pytest.raises(
             QiskitServerlessException,
@@ -525,9 +525,9 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_raises_when_exactly_zero(self, mock_file_path, mock_verify, mock_list_instances):
-        """remaining_seconds == 0 → error."""
+        """remaining_ru == 0 → error."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": 0.0})
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": 0.0})
 
         with pytest.raises(QiskitServerlessException, match="no remaining runtime quota"):
             client._check_usage()
@@ -536,12 +536,12 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_warns_when_low(self, mock_file_path, mock_verify, mock_list_instances):
-        """remaining_seconds below USAGE_LOW_THRESHOLD_SECONDS → UserWarning that names the flags to silence it
+        """remaining_ru below USAGE_LOW_THRESHOLD_RU → UserWarning that names the flags to silence it
         or skip the check."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
         # if epsilon< low_threshold, their avg is greater than epsilon and smaller than low_threshold
-        remaining_usage_seconds = (float(USAGE_LOW_THRESHOLD_SECONDS + USAGE_ZERO_EPSILON_SECONDS)) / 2
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": remaining_usage_seconds})
+        remaining_usage_ru = (float(USAGE_LOW_THRESHOLD_RU + USAGE_ZERO_EPSILON_RU)) / 2
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": remaining_usage_ru})
 
         with pytest.warns(UserWarning, match="low remaining runtime quota") as record:
             client._check_usage()
@@ -562,8 +562,8 @@ class TestIBMServerlessClientCheckUsage:
         bypass_usage_check=True emits instead of the quota check."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
         # if epsilon< low_threshold, their avg is greater than epsilon and smaller than low_threshold
-        remaining_usage_seconds = (float(USAGE_LOW_THRESHOLD_SECONDS + USAGE_ZERO_EPSILON_SECONDS)) / 2
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": remaining_usage_seconds})
+        remaining_usage_ru = (float(USAGE_LOW_THRESHOLD_RU + USAGE_ZERO_EPSILON_RU)) / 2
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": remaining_usage_ru})
         client._service.backend = MagicMock(return_value=MagicMock())
         mock_super_run.return_value = MagicMock()
 
@@ -582,10 +582,10 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_no_warn_when_plenty_remaining(self, mock_file_path, mock_verify, mock_list_instances):
-        """remaining_seconds well above threshold → no warning at all."""
+        """remaining_ru well above threshold → no warning at all."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
-        remaining_usage_seconds = 3 * USAGE_LOW_THRESHOLD_SECONDS  # above threshold
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": remaining_usage_seconds})
+        remaining_usage_ru = 3 * USAGE_LOW_THRESHOLD_RU  # above threshold
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": remaining_usage_ru})
 
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -595,7 +595,7 @@ class TestIBMServerlessClientCheckUsage:
     @patch(_VERIFY_CREDS)
     @patch(_CONFIG_FILE)
     def test_check_usage_limit_reached_with_no_remaining_key(self, mock_file_path, mock_verify, mock_list_instances):
-        """usage_limit_reached=True but there is no `usage_remaining_seconds` key in the return dict → treated as zero → raises."""
+        """usage_limit_reached=True but no `usage_remaining_ru` key in the return dict → treated as zero → raises."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
         client._service.usage = MagicMock(return_value={"usage_limit_reached": True})
 
@@ -723,7 +723,7 @@ class TestIBMServerlessClientRun:
     def test_run_raises_on_exhausted_quota(self, mock_file_path, mock_verify, mock_list_instances):
         """run() raises before touching backend checks when usage quota is exhausted."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": 0.0})
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": 0.0})
         # backend mock should never be reached
         client._service.backend = MagicMock()
 
@@ -742,7 +742,7 @@ class TestIBMServerlessClientRun:
         """bypass_usage_check=True skips the quota check, so an exhausted quota does not raise and the job is
         submitted, with a warning that says the check was skipped. The backend check still runs."""
         client = _make_client(mock_file_path, mock_verify, mock_list_instances)
-        client._service.usage = MagicMock(return_value={"usage_remaining_seconds": 0.0})
+        client._service.usage = MagicMock(return_value={"usage_remaining_ru": 0.0})
         client._service.backend = MagicMock(return_value=MagicMock())
         mock_super_run.return_value = MagicMock()
 
