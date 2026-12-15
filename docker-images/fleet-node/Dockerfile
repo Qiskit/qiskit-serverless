@@ -36,8 +36,13 @@
 # stage, which is the only place a build toolchain exists.
 FROM registry.access.redhat.com/ubi9-minimal:9.9-1796838022 AS base
 ARG PYTHON_VERSION=3.12
+# The selector stage below installs ray[default] for custom functions that use
+# Ray themselves. Ray >=2.61 enables token auth by default, which breaks a
+# function's own ray.init() unless this is set (mirrors gateway/Dockerfile and
+# docker-images/ray-node/Dockerfile).
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    RAY_AUTH_MODE=disabled
 
 # Install Python and set up interpreter/pip symlinks (all bound to ${PYTHON_VERSION}).
 RUN microdnf update -y && \
