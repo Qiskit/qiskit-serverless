@@ -1,0 +1,14 @@
+---
+upgrade:
+  - |
+    The client-side runtime quota pre-flight in
+    :meth:`~qiskit_serverless.IBMServerlessClient.run` now checks
+    ``usage_remaining_ru`` instead of ``usage_remaining_seconds``. All plans
+    are now billed in resource units (RUs); ``qiskit-ibm-runtime``'s
+    ``usage()`` can still report ``usage_remaining_seconds`` (typically 0, or
+    otherwise not meaningful) alongside the RU fields, which previously made
+    the check raise or warn incorrectly even when an instance had remaining
+    RU quota. The low-usage and zero-quota thresholds are now configured via
+    ``USAGE_LOW_THRESHOLD_RU`` (default 5 RU) and ``USAGE_ZERO_EPSILON_RU``
+    (default 0.01 RU), replacing the former ``USAGE_LOW_THRESHOLD_SECONDS``
+    and ``USAGE_ZERO_EPSILON_SECONDS`` environment variables.
