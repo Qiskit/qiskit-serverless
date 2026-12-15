@@ -1,6 +1,7 @@
 """Tests for the optional IBM w3id SSO (OIDC) backoffice authentication backend."""
 
 import pytest
+from django.contrib.auth import get_user_model
 
 from api.authentication_oidc import W3IDSSOAuthenticationBackend, extract_email
 
@@ -153,3 +154,53 @@ def test_login_button_shown_with_id_and_secret(client, settings):
     settings.W3ID_SSO_CLIENT_SECRET = "a-client-secret"
     html = client.get("/backoffice/login/").content.decode()
     assert "Login IBM SSO" in html
+
+
+def test_password_form_hidden_when_sso_enabled(client, settings):
+    """With SSO fully configured the login page has no username/password form, only the SSO button."""
+    settings.W3ID_SSO_CLIENT_ID = "a-client-id"
+    settings.W3ID_SSO_CLIENT_SECRET = "a-client-secret"
+    html = client.get("/backoffice/login/").content.decode()
+    assert 'name="username"' not in html
+    assert 'name="password"' not in html
+    assert 'id="login-form"' not in html
+    assert "Login IBM SSO" in html
+
+
+def test_password_form_shown_when_sso_disabled(client, settings):
+    """Without SSO the login page keeps the username/password form."""
+    settings.W3ID_SSO_CLIENT_ID = ""
+    settings.W3ID_SSO_CLIENT_SECRET = ""
+    html = client.get("/backoffice/login/").content.decode()
+    assert 'name="username"' in html
+    assert 'name="password"' in html
+
+
+def test_password_form_shown_with_only_client_id(client, settings):
+    """SSO that is not fully configured does not hide the password form."""
+    settings.W3ID_SSO_CLIENT_ID = "a-client-id"
+    settings.W3ID_SSO_CLIENT_SECRET = ""
+    html = client.get("/backoffice/login/").content.decode()
+    assert 'name="username"' in html
+    assert 'name="password"' in html
+
+
+def test_password_login_rejected_when_sso_enabled(client, settings):
+    """With only the OIDC backend (SSO enabled) a valid username and password does not log in."""
+    settings.AUTHENTICATION_BACKENDS = ["api.authentication_oidc.W3IDSSOAuthenticationBackend"]
+    User = get_user_model()
+    User.objects.create_superuser(username="admin", password="secret-pass", email="a@b.c")
+
+    client.post("/backoffice/login/", {"username": "admin", "password": "secret-pass", "next": "/backoffice/"})
+
+    assert "_auth_user_id" not in client.session
+
+
+def test_password_login_works_with_default_backends(client):
+    """Without SSO the username and password login keeps working."""
+    User = get_user_model()
+    User.objects.create_superuser(username="admin", password="secret-pass", email="a@b.c")
+
+    client.post("/backoffice/login/", {"username": "admin", "password": "secret-pass", "next": "/backoffice/"})
+
+    assert "_auth_user_id" in client.session
