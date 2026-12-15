@@ -75,7 +75,7 @@ IBM_SERVERLESS_HOST_URL = os.getenv(IBM_SERVERLESS_HOST_URL_OVERRIDE, default=IB
 # Usage thresholds for IBMServerlessClient.run() pre-flight checks (resource units, RUs).
 # LOW: remaining quota below this value triggers a warning so the user can plan ahead.
 # ZERO_EPSILON: remaining quota at or below this value is treated as effectively zero
-#   and raises an error, because even a fraction of an RU cannot run a real job.
+#   and raises an error, since it is below the minimum number of RUs needed to run the function.
 # Both are tunable via environment variables without requiring a code change.
 ENV_USAGE_LOW_THRESHOLD_RU = "USAGE_LOW_THRESHOLD_RU"
 USAGE_LOW_THRESHOLD_RU_DEFAULT: float = 5.0
