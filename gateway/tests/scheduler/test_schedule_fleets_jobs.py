@@ -17,7 +17,7 @@ _MOD = "scheduler.tasks.schedule_fleets_jobs"
 
 @pytest.fixture(autouse=True, name="jobs_per_tick")
 def _fleets_limits():
-    config = {ConfigKey.FLEETS_JOBS_PER_TICK: 3, ConfigKey.ACTIVE_JOBS_PER_USER: 40}
+    config = {ConfigKey.FLEETS_JOBS_PER_TICK: 3}
     get_int = Config.get_int
     with patch(
         f"{_MOD}.Config.get_int", side_effect=lambda key, **kw: config[key] if key in config else get_int(key, **kw)
@@ -86,7 +86,8 @@ def test_fleets_execute_called_with_ctx():
         task._schedule_jobs_if_slots_available(max_slots_possible=5, number_of_slots_running=0)
 
     mock_execute.assert_called_once_with(mock_job, mock_ctx)
-    mock_fair_share.assert_called_once_with(slots=3, gpu=False, runner=Program.FLEETS, jobs_per_user=40)
+    # no jobs_per_user: the fair share applies scheduler.limits.running_jobs_per_user, not the submit limit
+    mock_fair_share.assert_called_once_with(slots=3, gpu=False, runner=Program.FLEETS)
 
 
 def test_a_submit_that_did_not_reach_pending_records_no_queue_wait():

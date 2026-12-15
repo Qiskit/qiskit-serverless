@@ -100,6 +100,15 @@ def make_runnable_fleets_function(user, ce_project, monkeypatch):
     return function
 
 
+def make_user_at_the_running_limit_with_queued_jobs(user, ce_project, monkeypatch):
+    """A runnable Fleets function whose author is at a running limit of 1, with 1 job RUNNING and 2 QUEUED."""
+    Config.set(ConfigKey.RUNNING_JOBS_PER_USER, "1")
+    function = make_runnable_fleets_function(user, ce_project, monkeypatch)
+    for status in (Job.RUNNING, Job.QUEUED, Job.QUEUED):
+        Job.objects.create(program=function, author=user, status=status, runner=Program.FLEETS)
+    return function
+
+
 class TestRunFunctionUseCase:
     def test_creates_job_for_own_function(self, user, ce_project, monkeypatch):
         # Runner-agnostic: runs on the Fleets default like production.
@@ -164,6 +173,29 @@ class TestRunFunctionUseCase:
         with pytest.raises(ActiveJobLimitExceeded) as error:
             RunFunctionUseCase().execute(user, accessible, make_input())
         assert error.value.message == "Active job limit reached. The maximum allowed is 1."
+
+    def test_running_and_queued_jobs_both_count_toward_the_submit_limit(self, user, ce_project, monkeypatch):
+        """1 RUNNING and 2 QUEUED are 3 active jobs, so a submit limit of 3 refuses a 4th."""
+        make_user_at_the_running_limit_with_queued_jobs(user, ce_project, monkeypatch)
+        Config.set(ConfigKey.ACTIVE_JOBS_PER_USER, "3")
+        accessible = FunctionAccessResult(use_legacy_authorization=True, functions=[])
+
+        with pytest.raises(ActiveJobLimitExceeded) as error:
+            RunFunctionUseCase().execute(user, accessible, make_input())
+
+        assert error.value.message == "Active job limit reached. The maximum allowed is 3."
+        assert Job.objects.filter(author=user, status__in=Job.ACTIVE_STATUSES).count() == 3
+
+    def test_a_user_at_the_running_limit_can_still_queue_under_the_submit_limit(self, user, ce_project, monkeypatch):
+        """The running limit only keeps jobs QUEUED in the scheduler. The submit checks active_jobs_per_user alone."""
+        make_user_at_the_running_limit_with_queued_jobs(user, ce_project, monkeypatch)
+        Config.set(ConfigKey.ACTIVE_JOBS_PER_USER, "50")
+        accessible = FunctionAccessResult(use_legacy_authorization=True, functions=[])
+
+        job = RunFunctionUseCase().execute(user, accessible, make_input())
+
+        assert job.status == Job.QUEUED
+        assert Job.objects.filter(author=user, status__in=Job.ACTIVE_STATUSES).count() == 4
 
     def test_raises_not_found_not_limit_when_function_missing(self, user):
         Config.set(ConfigKey.ACTIVE_JOBS_PER_USER, "1")

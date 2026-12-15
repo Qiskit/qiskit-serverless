@@ -13,7 +13,6 @@ import pytest
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.db import connection
-from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from ray.dashboard.modules.job.common import JobStatus
 from rest_framework.test import APITestCase
@@ -105,14 +104,14 @@ class TestScheduleApi(APITestCase):
         assert str(job1.id) in job_ids  # `test4_user` job
         assert str(job6.id) in job_ids  # `test_user` job
 
-    @override_settings(LIMITS_JOBS_PER_USER=2)
     def test_fair_share_per_user_limit_is_runner_scoped(self):
         """A user's Ray and Fleets running jobs are counted independently.
 
-        With LIMITS_JOBS_PER_USER=2, a user with 2 running Ray jobs is at the Ray
-        cap but must still be schedulable for Fleets, because Fleets has its own,
-        separate per-user tally and limit.
+        With scheduler.limits.running_jobs_per_user at 2, a user with 2 running Ray jobs is at the
+        Ray cap but must still be schedulable for Fleets, because Fleets has its own, separate
+        per-user tally.
         """
+        Config.set(ConfigKey.RUNNING_JOBS_PER_USER, "2")
         user = TestUtils.get_user_and_username("mixed_user")[0]
         program = TestUtils.create_program(program_title="Program", author=user, runner=Program.RAY)
 
@@ -122,9 +121,42 @@ class TestScheduleApi(APITestCase):
         # 1 queued Fleets job -> should NOT be blocked by the Ray running jobs.
         fleets_job = TestUtils.create_job(author=user, program=program, status=Job.QUEUED, runner=Program.FLEETS)
 
-        fleets_jobs = get_jobs_to_schedule_fair_share(slots=5, gpu=False, runner=Program.FLEETS, jobs_per_user=2)
+        fleets_jobs = get_jobs_to_schedule_fair_share(slots=5, gpu=False, runner=Program.FLEETS)
 
         assert fleets_job in fleets_jobs
+
+    def test_fair_share_holds_a_user_at_the_running_jobs_per_user_config(self):
+        """Without jobs_per_user, both runners cap a user at scheduler.limits.running_jobs_per_user."""
+        Config.set(ConfigKey.RUNNING_JOBS_PER_USER, "1")
+        for runner in (Program.FLEETS, Program.RAY):
+            busy = TestUtils.get_user_and_username(f"busy_{runner}")[0]
+            idle = TestUtils.get_user_and_username(f"idle_{runner}")[0]
+            program = TestUtils.create_program(program_title="Program", author=busy, runner=runner)
+            TestUtils.create_job(author=busy, program=program, status=Job.RUNNING, runner=runner)
+            TestUtils.create_job(author=busy, program=program, status=Job.QUEUED, runner=runner)
+            idle_job = TestUtils.create_job(author=idle, program=program, status=Job.QUEUED, runner=runner)
+
+            assert list(get_jobs_to_schedule_fair_share(slots=5, gpu=False, runner=runner)) == [idle_job]
+
+    def test_fair_share_does_not_read_the_submit_limit(self):
+        """Raising or lowering gateway.limits.active_jobs_per_user does not change how many jobs start."""
+        running_limit = 3
+        Config.set(ConfigKey.RUNNING_JOBS_PER_USER, str(running_limit))
+        user = TestUtils.get_user_and_username("queueing_user")[0]
+        program = TestUtils.create_program(program_title="Program", author=user)
+        TestUtils.create_job(author=user, program=program, status=Job.RUNNING, runner=Program.FLEETS)
+        queued = [
+            TestUtils.create_job(author=user, program=program, status=Job.QUEUED, runner=Program.FLEETS)
+            for _ in range(4)
+        ]
+
+        for active_jobs_per_user in ("50", "1"):
+            Config.set(ConfigKey.ACTIVE_JOBS_PER_USER, active_jobs_per_user)
+            # one running, so two more fit under the running limit of 3; the other two stay QUEUED
+            assert (
+                get_jobs_to_schedule_fair_share(slots=5, gpu=False, runner=Program.FLEETS)
+                == queued[: running_limit - 1]
+            )
 
     def test_fair_share_ignores_filler_jobs_in_the_per_user_tally(self):
         """Filler jobs are not user demand, so they must not use up their author's cap."""
