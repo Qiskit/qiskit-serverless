@@ -1,5 +1,5 @@
 ---
-upgrade:
+fixes:
   - |
     The client-side runtime quota pre-flight in
     :meth:`~qiskit_serverless.IBMServerlessClient.run` now checks
