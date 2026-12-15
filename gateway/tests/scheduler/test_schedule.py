@@ -1021,3 +1021,39 @@ def test_the_submitter_and_the_deleter_do_not_pause_each_other(mock_trace, mock_
     assert deleter.paused("us-east") is False
     assert deleter.paused("eu-de") is True
     assert submitter.paused("eu-de") is False
+
+
+def test_fleets_submit_traces_the_job_and_its_fleet(spans):
+    """scheduler.submit says which job it submitted, to which region, and the fleet it got."""
+    job = MagicMock()
+    job.id = uuid.uuid4()
+    job.ce_region = "us-east"
+    job.status = Job.PENDING
+    runner = MagicMock()
+    runner.submit.side_effect = lambda: setattr(job, "fleet_id", "fleet-abc")
+
+    with patch("scheduler.schedule.get_runner", return_value=runner):
+        FleetsJobSubmitter(MagicMock()).submit(job, None)
+
+    (span,) = spans.get_finished_spans()
+    assert span.name == "scheduler.submit"
+    assert dict(span.attributes) == {
+        "job.id": str(job.id),
+        "job.region": "us-east",
+        "job.fleet_id": "fleet-abc",
+        "job.status": Job.PENDING,
+    }
+
+
+def test_fleets_submit_traces_a_job_without_a_region(spans):
+    """A job with no region yet still gets its span, only without the region."""
+    job = MagicMock()
+    job.id = uuid.uuid4()
+    job.ce_region = None
+
+    with patch("scheduler.schedule.get_runner"):
+        FleetsJobSubmitter(MagicMock()).submit(job, None)
+
+    (span,) = spans.get_finished_spans()
+    assert "job.region" not in span.attributes
+    assert span.attributes["job.id"] == str(job.id)
