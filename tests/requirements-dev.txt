@@ -3,14 +3,14 @@ pytest>=9.2.0
 pytest-order>=1.5.0
 pytest-randomly>=5.1.0
 pytest-timeout>=2.4.0
-boto3>=1.44.19
+boto3>=1.44.23
 psycopg2-binary>=2.9.13
 # new versions of testcontainers don't support docker compose
 testcontainers>=4.15.0
-tox>=4.67.20,<4.68.4
-black[jupyter]~=26.10
+tox>=4.68.3,<4.68.4
+black[jupyter]~=26.12
 requests-mock>=1.12.1
-pylint>=4.1.5
+pylint>=4.2.0
 mypy>=2.4.1
 mypy-extensions>=1.2.0
 # dependency from ray and tox requires newer versions from cachetools
