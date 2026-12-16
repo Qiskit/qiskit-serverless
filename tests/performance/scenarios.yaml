@@ -61,7 +61,7 @@ scenarios:
     burst: 10  # burst = users, so all 10 submit at the same moment
     function_size: S
     arguments: *sqd_arguments
-  - name: burst_50  # the per-user active job limit is 50 today, so this is the largest burst that fits
+  - name: burst_50  # the per-user active job limit is 50 by default, so this is the largest burst that fits
     users: 50
     qps: 50
     burst: 50

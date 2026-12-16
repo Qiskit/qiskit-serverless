@@ -126,6 +126,18 @@ class TestScheduleApi(APITestCase):
 
         assert fleets_job in fleets_jobs
 
+    @override_settings(LIMITS_JOBS_PER_USER=2)
+    def test_ray_fair_share_keeps_limits_jobs_per_user(self):
+        """scheduler.limits.running_jobs_per_user is the Fleets limit only: Ray still uses LIMITS_JOBS_PER_USER."""
+        Config.set(ConfigKey.RUNNING_JOBS_PER_USER, "1")
+        user = TestUtils.get_user_and_username("ray_user")[0]
+        program = TestUtils.create_program(program_title="Program", author=user, runner=Program.RAY)
+        TestUtils.create_job(author=user, program=program, status=Job.RUNNING, runner=Program.RAY)
+        queued = TestUtils.create_job(author=user, program=program, status=Job.QUEUED, runner=Program.RAY)
+
+        # one running, under LIMITS_JOBS_PER_USER=2, so one more starts although the Config is 1
+        assert list(get_jobs_to_schedule_fair_share(slots=5, gpu=False, runner=Program.RAY)) == [queued]
+
     def test_fair_share_ignores_filler_jobs_in_the_per_user_tally(self):
         """Filler jobs are not user demand, so they must not use up their author's cap."""
         user = TestUtils.get_user_and_username("filler_function_owner")[0]

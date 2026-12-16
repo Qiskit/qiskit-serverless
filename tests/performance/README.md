@@ -109,11 +109,12 @@ The report gives these times for each job:
 
 ## Prepare the system
 
-Every user signs in with the same `GATEWAY_TOKEN`, so for the gateway they are one user. And no user waits for the jobs of the others, so with long jobs every job of the run can exist at the same time. So a run with more than 50 users needs the per-user limit raised first. `--dry-run` warns about it.
+Every user signs in with the same `GATEWAY_TOKEN`, so for the gateway they are one user. And no user waits for the jobs of the others, so with long jobs every job of the run can exist at the same time. So a run needs the per-user limits raised first: the running limit for more than 5 users, and the active limit too for more than 50. `--dry-run` warns about both.
 
 | What | For the test | Where | How it reaches staging |
 |---|---|---|---|
 | Jobs per user, queued or running (default 50) | above the number of users | the Config `gateway.limits.active_jobs_per_user` | the backoffice |
+| Jobs per user running at once (default 5) | the number of users or more, so no job waits for the limit | the Config `scheduler.limits.running_jobs_per_user` | the backoffice |
 | Fleets jobs started per scheduler tick (default 5) | the number of users, so one tick starts a whole step | the Config `scheduler.fleets.jobs_per_tick` | the backoffice |
 | Gateway and scheduler CPU and memory | like production, so the results carry over. | `gateway.resources` and `gateway.scheduler.resources` in the internal `values-non-prod.yaml` | an internal values PR, then a staging release |
 | Compute size | the smallest the function needs, for example `S`, `8x32` | `sizes` and `function_size` in `scenarios.yaml`. The profile must be registered in the gateway. | nothing, the driver sends it |

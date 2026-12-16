@@ -71,7 +71,7 @@ class ScheduleFleetsJobs(SchedulerTask):
             slots=min(free_slots, jobs_per_tick),
             gpu=False,
             runner=Program.FLEETS,
-            jobs_per_user=Config.get_int(ConfigKey.ACTIVE_JOBS_PER_USER),
+            jobs_per_user=Config.get_int(ConfigKey.RUNNING_JOBS_PER_USER),
         )
 
         skipped_regions: set[str | None] = set()

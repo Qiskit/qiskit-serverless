@@ -366,8 +366,10 @@ def get_jobs_to_schedule_fair_share(
     )
 
     # the budget below drops them too, but excluding them here keeps their queued jobs out of the query
-    users_at_max_capacity = [author for author, count in running.items() if count >= jobs_per_user]
-    queued = Job.objects.filter(status=Job.QUEUED, gpu=gpu, runner=runner).exclude(author__in=users_at_max_capacity)
+    users_at_max_running_capacity = [author for author, count in running.items() if count >= jobs_per_user]
+    queued = Job.objects.filter(status=Job.QUEUED, gpu=gpu, runner=runner).exclude(
+        author__in=users_at_max_running_capacity
+    )
     blocked = blocked_jobs_filter() if runner == Program.FLEETS else None
     if blocked is not None:
         # held in QUEUED, and never picked: a picked job would take a slot it cannot use
