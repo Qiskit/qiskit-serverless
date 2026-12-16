@@ -9,7 +9,7 @@ OLD_DESCRIPTION = (
 )
 NEW_DESCRIPTION = (
     "Most jobs one user can have queued or running. The gateway checks it at submit and refuses "
-    "a job over it. 0 blocks every submit. How many of them run at once is "
+    "a job over it. 0 blocks every submit. How many of their Fleets jobs run at once is "
     "scheduler.limits.running_jobs_per_user."
 )
 

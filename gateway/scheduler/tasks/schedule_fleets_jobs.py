@@ -67,7 +67,12 @@ class ScheduleFleetsJobs(SchedulerTask):
             logger.warning("Fleets submits are off: scheduler.fleets.jobs_per_tick is %s.", jobs_per_tick)
             return
 
-        jobs = get_jobs_to_schedule_fair_share(slots=min(free_slots, jobs_per_tick), gpu=False, runner=Program.FLEETS)
+        jobs = get_jobs_to_schedule_fair_share(
+            slots=min(free_slots, jobs_per_tick),
+            gpu=False,
+            runner=Program.FLEETS,
+            jobs_per_user=Config.get_int(ConfigKey.RUNNING_JOBS_PER_USER),
+        )
 
         skipped_regions: set[str | None] = set()
         # The regions in skipped_regions because their breaker is open. The others are there after a retryable

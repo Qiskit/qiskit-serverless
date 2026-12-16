@@ -716,15 +716,16 @@ DYNAMIC_CONFIG_DEFAULTS = {
         "default": "50",
         "type": "integer",
         "description": "Most jobs one user can have queued or running. The gateway checks it at submit and refuses "
-        "a job over it. 0 blocks every submit. How many of them run at once is "
+        "a job over it. 0 blocks every submit. How many of their Fleets jobs run at once is "
         "scheduler.limits.running_jobs_per_user.",
     },
     "scheduler.limits.running_jobs_per_user": {
         "default": "5",
         "type": "integer",
-        "description": "Most jobs one user can have pending, running or stopping at once, counted for each runner "
-        "and without filler jobs. The scheduler keeps the rest QUEUED until one ends. 0 starts no job. Above "
-        "gateway.limits.active_jobs_per_user it has no effect, because a user cannot have more jobs than that.",
+        "description": "Most Fleets jobs one user can have pending, running or stopping at once, not counting "
+        "filler jobs. The scheduler keeps the rest QUEUED until one ends. 0 starts no Fleets job. Above "
+        "gateway.limits.active_jobs_per_user it has no effect, because a user cannot have more jobs than that. "
+        "Ray jobs use the LIMITS_JOBS_PER_USER env setting instead.",
     },
     "scheduler.program_timeout_hours": {
         "default": str(PROGRAM_TIMEOUT),
