@@ -1,14 +1,14 @@
-pylint>=4.1.5
+pylint>=4.2.0
 pytest>=9.2.0
 pytest-django>=4.14.0
 pylint-django>=2.8.0
 # Black's formatting rules can change between major versions, so we use
 # the ~= specifier for it.
-black~=26.10
+black~=26.12
 requests-mock>=1.12.1
 coverage>=7.18.0
 pytest-cov>=7.1.0
 responses>=0.26.3
-tox>=4.67.20,<4.68.4
+tox>=4.68.3,<4.68.4
 pre-commit>=4.7.0
 import-linter>=2.17
