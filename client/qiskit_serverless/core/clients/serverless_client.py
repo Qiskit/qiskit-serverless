@@ -900,9 +900,11 @@ class ServerlessClient(BaseClient):  # pylint: disable=too-many-public-methods
     #####################
 
     def files(self, function: QiskitFunction, sub_path: Optional[str] = None) -> List[str]:
-        """Returns the list of files available for the user in the Qiskit Function folder.
+        """Returns the entries directly under the user's Qiskit Function folder, one level deep.
 
         ``sub_path`` optionally lists a sub-directory of the function's folder (e.g. ``"wheels"``).
+        A sub-directory name in the result ends with ``"/"``; pass that name (without the
+        trailing ``"/"``) as ``sub_path`` to list its contents. Never recursive.
         """
         return self._files_client.list(function, sub_path)
 
