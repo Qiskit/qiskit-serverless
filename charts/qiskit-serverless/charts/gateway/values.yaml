@@ -52,6 +52,7 @@ application:
       maxPending: 100
 
   limits:
+    maxJobsPerUser: 2
     maxComputeResources: 4
     maxGpuResources: 1
     keepClusterOnComplete: False

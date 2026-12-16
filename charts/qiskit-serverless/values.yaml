@@ -63,6 +63,7 @@ gateway:
       opensslImage: registry.access.redhat.com/ubi8/openssl:8.9-13
       kubectlImage: alpine/k8s:1.37.2
     limits:
+      maxJobsPerUser: 2
       maxComputeResources: 4
     nodeSelector:
       cpu: "has-cpu: cpu"
