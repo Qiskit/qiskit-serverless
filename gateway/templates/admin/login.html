@@ -45,6 +45,7 @@
 </div>
 <h1>{% trans 'Log in' %}</h1>
 
+{% if not w3id_sso_enabled %}
 <form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
   <div class="form-row">
     {{ form.username.errors }}
@@ -65,9 +66,9 @@
     <input type="submit" value="{% translate 'Log in' %}">
   </div>
 </form>
+{% endif %}
 
 {% if w3id_sso_enabled %}
-<div class="qs-sso-separator"><span>{% translate 'or' %}</span></div>
 <div class="submit-row qs-sso-row">
   <a class="button qs-sso-button" href="{% url 'oidc_authentication_init' %}?next={{ next|urlencode }}">{% translate 'Login IBM SSO' %}</a>
 </div>
