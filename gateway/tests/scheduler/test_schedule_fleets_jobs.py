@@ -11,13 +11,14 @@ from core.models import Config, Job, Program
 from core.services.runners import RunnerError
 from core.services.runners import RunnerRetryableError
 from scheduler.tasks.schedule_fleets_jobs import ScheduleFleetsJobs
+from tests.utils import TestUtils
 
 _MOD = "scheduler.tasks.schedule_fleets_jobs"
 
 
 @pytest.fixture(autouse=True, name="jobs_per_tick")
 def _fleets_limits():
-    config = {ConfigKey.FLEETS_JOBS_PER_TICK: 3}
+    config = {ConfigKey.FLEETS_JOBS_PER_TICK: 3, ConfigKey.ACTIVE_JOBS_PER_USER: 40, ConfigKey.RUNNING_JOBS_PER_USER: 7}
     get_int = Config.get_int
     with patch(
         f"{_MOD}.Config.get_int", side_effect=lambda key, **kw: config[key] if key in config else get_int(key, **kw)
@@ -86,8 +87,39 @@ def test_fleets_execute_called_with_ctx():
         task._schedule_jobs_if_slots_available(max_slots_possible=5, number_of_slots_running=0)
 
     mock_execute.assert_called_once_with(mock_job, mock_ctx)
-    # no jobs_per_user: the fair share applies scheduler.limits.running_jobs_per_user, not the submit limit
-    mock_fair_share.assert_called_once_with(slots=3, gpu=False, runner=Program.FLEETS)
+    # the running limit (7), not the submit limit (40)
+    mock_fair_share.assert_called_once_with(slots=3, gpu=False, runner=Program.FLEETS, jobs_per_user=7)
+
+
+@pytest.mark.django_db
+def test_fleets_task_holds_a_user_at_the_running_limit_whatever_the_submit_limit(jobs_per_tick):
+    """The Fleets task applies scheduler.limits.running_jobs_per_user, not gateway.limits.active_jobs_per_user.
+
+    This test checks that the limit the gateway checks at submit is decoupled from the limit the scheduler checks
+    before it starts a QUEUED job, that is, moves it to PENDING. The submit limit only refuses new jobs at submit.
+    Lowering it below the jobs a user already has, as an operator may during an incident, does not hold back the
+    ones already QUEUED: they start up to the running limit.
+    """
+    # the autouse jobs_per_tick fixture patches Config.get_int, so the limits are set in its dict
+    jobs_per_tick[ConfigKey.RUNNING_JOBS_PER_USER] = 3
+    user = TestUtils.get_user_and_username("queueing_user")[0]
+    program = TestUtils.create_program(program_title="Program", author=user)
+    TestUtils.create_job(author=user, program=program, status=Job.RUNNING, runner=Program.FLEETS)
+    queued = [
+        TestUtils.create_job(author=user, program=program, status=Job.QUEUED, runner=Program.FLEETS) for _ in range(4)
+    ]
+
+    for active_jobs_per_user in (50, 1):
+        jobs_per_tick[ConfigKey.ACTIVE_JOBS_PER_USER] = active_jobs_per_user
+        task = _make_task()
+        task.submitter = MagicMock()
+        task.submitter.paused.return_value = False
+
+        task._schedule_fleets_jobs()
+
+        # one running, so two more fit under the running limit of 3; the other two stay QUEUED
+        # (the mocked submit leaves the rows QUEUED, so each round starts from the same state)
+        assert [call.args[0] for call in task.submitter.submit.call_args_list] == queued[:2]
 
 
 def test_a_submit_that_did_not_reach_pending_records_no_queue_wait():
