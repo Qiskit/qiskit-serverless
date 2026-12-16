@@ -56,8 +56,8 @@ from qiskit_serverless.core.constants import (
     GATEWAY_PROVIDER_VERSION_DEFAULT,
     IBM_SERVERLESS_HOST_URL,
     MAX_ARTIFACT_FILE_SIZE_MB,
-    USAGE_LOW_THRESHOLD_SECONDS,
-    USAGE_ZERO_EPSILON_SECONDS,
+    USAGE_LOW_THRESHOLD_RU,
+    USAGE_ZERO_EPSILON_RU,
 )
 from qiskit_serverless.core.client import BaseClient
 from qiskit_serverless.core.decorators import trace_decorator_factory
@@ -1159,7 +1159,7 @@ class IBMServerlessClient(ServerlessClient):
         """Return runtime usage information for the active instance.
 
         Exposes the underlying :meth:`QiskitRuntimeService.usage` method to retrieve
-        the instance's runtime quota information, including ``usage_remaining_seconds``
+        the instance's runtime quota information, including ``usage_remaining_ru``
         and ``usage_limit_reached``.
 
         Returns:
@@ -1318,26 +1318,27 @@ class IBMServerlessClient(ServerlessClient):
     def _check_usage(self, suppress_low_usage_warning: bool = False) -> None:
         """Check instance runtime quota and warn or raise if insufficient.
 
-        Retrieves ``usage_remaining_seconds`` from :meth:`usage`. If the key is absent,
-        the plan is unlimited and no action is taken. Transient errors from the usage
-        endpoint are downgraded to a warning to avoid blocking job submission.
+        Retrieves ``usage_remaining_ru`` from :meth:`usage`. All plans are billed in resource
+        units (RUs). If the key is absent, the plan is unlimited and no action is taken.
+        Transient errors from the usage endpoint are downgraded to a warning to avoid blocking
+        job submission.
 
         Thresholds are configurable via environment variables (see constants.py):
 
-        - ``USAGE_ZERO_EPSILON_SECONDS`` (default 1 s): Raises an exception when
-          remaining time is at or below this threshold.
-        - ``USAGE_LOW_THRESHOLD_SECONDS`` (default 600 s): Emits a warning when
-          remaining time is below this threshold (unless suppressed).
+        - ``USAGE_ZERO_EPSILON_RU`` (default 0.01 RU): Raises an exception when
+          remaining quota is at or below this threshold.
+        - ``USAGE_LOW_THRESHOLD_RU`` (default 5 RU): Emits a warning when
+          remaining quota is below this threshold (unless suppressed).
 
         Args:
             suppress_low_usage_warning: If ``True``, suppress the warning when remaining
-                quota is below ``USAGE_LOW_THRESHOLD_SECONDS``. The exception for
-                exhausted quota (at or below ``USAGE_ZERO_EPSILON_SECONDS``) is still raised.
+                quota is below ``USAGE_LOW_THRESHOLD_RU``. The exception for
+                exhausted quota (at or below ``USAGE_ZERO_EPSILON_RU``) is still raised.
 
         Raises:
             QiskitServerlessException: When remaining quota is at or below
-                ``USAGE_ZERO_EPSILON_SECONDS``, or when ``usage_limit_reached`` is
-                ``True`` with no remaining time recorded.
+                ``USAGE_ZERO_EPSILON_RU``, or when ``usage_limit_reached`` is
+                ``True`` with no remaining quota recorded.
         """
         try:
             usage = self.usage()
@@ -1349,7 +1350,7 @@ class IBMServerlessClient(ServerlessClient):
             )
             return
 
-        remaining = usage.get("usage_remaining_seconds")
+        remaining = usage.get("usage_remaining_ru")
         limit_reached = usage.get("usage_limit_reached", False)
 
         if remaining is None and not limit_reached:
@@ -1359,20 +1360,20 @@ class IBMServerlessClient(ServerlessClient):
         if limit_reached and remaining is None:
             remaining = 0.0
 
-        if remaining is not None and remaining <= USAGE_ZERO_EPSILON_SECONDS:
+        if remaining is not None and remaining <= USAGE_ZERO_EPSILON_RU:
             raise QiskitServerlessException(
                 f"Instance '{self.instance}' has no remaining runtime quota "
-                f"(remaining: {remaining:.2f}s). "
+                f"(remaining: {remaining:.2f} RU). "
                 "The job would wait indefinitely for runtime resources. "
                 "Check your instance quota at https://quantum.cloud.ibm.com/instances. "
                 "To submit anyway, pass bypass_usage_check=True to run() to skip this client-side quota check; "
                 "the gateway still enforces its own quota checks."
             )
 
-        if not suppress_low_usage_warning and remaining is not None and remaining <= USAGE_LOW_THRESHOLD_SECONDS:
+        if not suppress_low_usage_warning and remaining is not None and remaining <= USAGE_LOW_THRESHOLD_RU:
             warnings.warn(
                 f"Instance '{self.instance}' has low remaining runtime quota "
-                f"({remaining:.0f}s remaining, threshold: {USAGE_LOW_THRESHOLD_SECONDS:.0f}s). "
+                f"({remaining:.2f} RU remaining, threshold: {USAGE_LOW_THRESHOLD_RU:.2f} RU). "
                 "Consider checking your quota before submitting long-running jobs. "
                 "Check https://quantum.cloud.ibm.com/instances for details. "
                 "Pass suppress_usage_warning=True to run() to silence this warning, or bypass_usage_check=True "
@@ -1406,10 +1407,10 @@ class IBMServerlessClient(ServerlessClient):
             function_size: Declared size label (e.g. ``"m"``) to run at; resolves through the
                 function's size catalog on the gateway.
             suppress_usage_warning: If ``True``, suppress the warning when remaining runtime
-                quota is below ``USAGE_LOW_THRESHOLD_SECONDS`` and the warning emitted when
+                quota is below ``USAGE_LOW_THRESHOLD_RU`` and the warning emitted when
                 ``bypass_usage_check`` is ``True``. The warning emitted when usage information
                 cannot be retrieved is still shown, and the exception for exhausted quota
-                (at or below ``USAGE_ZERO_EPSILON_SECONDS``) is still raised.
+                (at or below ``USAGE_ZERO_EPSILON_RU``) is still raised.
             bypass_usage_check: If ``True``, skip the client-side runtime quota check entirely, including
                 the exhausted-quota exception and the low-quota warning. A warning is emitted instead,
                 unless ``suppress_usage_warning`` is ``True``. The gateway still enforces its own quota checks.
