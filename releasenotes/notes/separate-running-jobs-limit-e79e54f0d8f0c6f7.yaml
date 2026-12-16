@@ -1,26 +1,25 @@
 ---
 features:
   - |
-    A user can now queue more jobs than they can run at once. The new dynamic
-    Config ``scheduler.limits.running_jobs_per_user`` (default 5) caps how many
-    of one user's jobs can be pending, running or stopping at the same time, for
-    Fleets and for Ray, and the scheduler keeps the rest ``QUEUED`` until one
-    ends. Before, the scheduler used ``gateway.limits.active_jobs_per_user`` as
-    the most Fleets jobs one user can have running, so lowering it to limit
+    A user can now queue more Fleets jobs than they can run at once. The new
+    dynamic Config ``scheduler.limits.running_jobs_per_user`` (default 5) caps
+    how many of one user's Fleets jobs can be pending, running or stopping at
+    the same time, and the scheduler keeps the rest ``QUEUED`` until one ends.
+    Before, the scheduler used ``gateway.limits.active_jobs_per_user`` as the
+    most Fleets jobs one user can have running, so lowering it to limit
     concurrency also limited how many jobs a user could queue.
     ``gateway.limits.active_jobs_per_user`` now only caps how many jobs a user
     can have queued or running when they submit. Both can be changed in the
-    backoffice without a deploy.
+    backoffice without a deploy. Ray jobs keep their limit from the
+    ``LIMITS_JOBS_PER_USER`` env setting.
 upgrade:
   - |
-    The most jobs one user can have running is now
-    ``scheduler.limits.running_jobs_per_user``, 5 by default, for both runners.
-    For Fleets it was ``gateway.limits.active_jobs_per_user``, 50 by default,
-    so where that is above 5, fewer jobs of one user run at once after the
-    upgrade. For Ray it was the ``LIMITS_JOBS_PER_USER`` env setting, 2 by
-    default, which the chart value ``application.limits.maxJobsPerUser`` set.
-    That env setting and chart value are removed. One value now applies to
-    both runners, so a deployment that runs Fleets and Ray can no longer give
-    them different per-user running limits. To keep the old number, add the
+    The most Fleets jobs one user can have running is now
+    ``scheduler.limits.running_jobs_per_user``, 5 by default, instead of
+    ``gateway.limits.active_jobs_per_user``, 50 by default. Where
+    ``gateway.limits.active_jobs_per_user`` is above 5, fewer Fleets jobs of
+    one user run at once after the upgrade. To keep the old number, add the
     Config row ``scheduler.limits.running_jobs_per_user`` in the backoffice
-    before the upgrade. The upgrade keeps a value that is already there.
+    before the upgrade, with the value of
+    ``gateway.limits.active_jobs_per_user``. The upgrade keeps a value that is
+    already there.
