@@ -64,13 +64,8 @@ USER 1000:1000
 # jobs stay stuck in QUEUED. Running a NATIVE arm64 image removes the emulation overhead so
 # the default timeouts are satisfied. The Ray version is unchanged.
 #
-# ffsim / qiskit-addon-aqc-tensor are omitted (no arm64 wheels); see
-# docker-images/requirements-dynamic-dependencies-arm64.txt. To restore them, install a Rust toolchain
-# so ffsim compiles from source:
-#   RUN microdnf install -y gcc gcc-c++ make && microdnf clean all && \
-#       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-#   ENV PATH="/root/.cargo/bin:${PATH}"
-# and add the two packages back to docker-images/requirements-dynamic-dependencies-arm64.txt.
+# qiskit-addon-aqc-tensor is omitted because ARM64 wheel availability has not
+# been verified; see docker-images/requirements-dynamic-dependencies-arm64.txt.
 FROM base AS arm64
 USER 0
 COPY docker-images/requirements-dynamic-dependencies-arm64.txt /tmp/requirements-dynamic-dependencies.txt

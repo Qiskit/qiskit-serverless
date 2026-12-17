@@ -137,10 +137,10 @@ USER 1000:1000
 # --- Vayesta ---
 # It is not on PyPI, so it is installed from the release tarball, and its metadata
 # pins `pyscf @ git+https://github.com/pyscf/pyscf@master` (still true on their
-# default branch), which would replace the pinned pyscf==2.13.1 with an unpinned
+# default branch), which would replace the pinned PySCF with an unpinned
 # source build on every rebuild. --no-deps blocks that: numpy, scipy and h5py come
 # from requirements-dynamic-dependencies.txt and cvxpy from the -build.txt one. Verified
-# against pyscf 2.13.1 with an H2/STO-3G EWF-CCSD run, so the git-master pin is
+# against the pinned PySCF version with an H2/STO-3G EWF-CCSD run, so the git-master pin is
 # not needed in practice.
 #
 # openblas-devel is build-time only (BLAS is the one hard requirement of
