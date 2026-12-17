@@ -125,6 +125,8 @@ application:
     environmentId: ""
 
 tracing:
+  # Only the Ray clusters read this. The gateway and the scheduler are switched from the
+  # backoffice with the tracing.enabled dynamic config.
   enabled: false
   agentUrl: "http://otel-collector:4318/v1/traces"
   metricsPort: 8081

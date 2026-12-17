@@ -65,7 +65,6 @@ services:
       - DATABASE_NAME=serverlessdb
       - DATABASE_USER=serverlessuser
       - DATABASE_PASSWORD=serverlesspassword
-      - OTEL_ENABLED=1
       - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4317
       - OTEL_EXPORTER_OTLP_TRACES_INSECURE=1
     networks:
@@ -92,7 +91,6 @@ services:
       - RAY_LOCAL_HOST=http://ray-head:8265
       - RAY_CLUSTER_MODE_LOCAL=true
       - SETTINGS_AUTH_MECHANISM=mock_token
-      - OTEL_ENABLED=1
       - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4317
       - OTEL_EXPORTER_OTLP_TRACES_INSECURE=1
     networks:

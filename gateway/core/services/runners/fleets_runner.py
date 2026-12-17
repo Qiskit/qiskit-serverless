@@ -25,6 +25,7 @@ from django.template.loader import get_template
 from ibm_botocore.exceptions import ClientError
 from ibm_botocore.exceptions import ConnectionError as BotoConnectionError
 from ibm_botocore.exceptions import HTTPClientError as BotoHTTPClientError
+from opentelemetry import trace
 from urllib3.exceptions import MaxRetryError, NameResolutionError, ProtocolError, ReadTimeoutError
 from core.ibm_cloud.code_engine.ce_client.rest import ApiException
 
@@ -165,8 +166,11 @@ class FleetsRunner(AbstractRunner):
             RunnerRetryableError: If Code Engine, COS or IAM failed in a way a later try can fix.
             RunnerError: If submission fails for any other reason.
         """
-        paths, saved = self._upload_to_cos()
-        self._create_fleet(paths, saved)
+        tracer = trace.get_tracer("scheduler.tracer")
+        with tracer.start_as_current_span("fleets.upload_to_cos"):
+            paths, saved = self._upload_to_cos()
+        with tracer.start_as_current_span("fleets.create_fleet"):
+            self._create_fleet(paths, saved)
 
     def _upload_to_cos(self) -> tuple[FleetJobPaths, StoragePaths]:
         """Upload the job's program to COS, under the paths saved for the job. No failure here can have created a

@@ -211,8 +211,6 @@ spec:
                   name: {{ .Values.secrets.superuser.name }}
                   key: {{ .Values.secrets.superuser.key.email }}
 {{- end }}
-            - name: OTEL_ENABLED
-              value: {{ .Values.tracing.enabled | ternary "1" "0" | quote }}
             - name: OTEL_SERVICE_NAME
               value: "Gateway"
             - name: OTEL_TRACES_EXPORTER
@@ -536,8 +534,6 @@ spec:
             - name: RAY_CLUSTER_NO_DELETE_ON_COMPLETE
               value: "True"
 {{- end }}
-            - name: OTEL_ENABLED
-              value: {{ .Values.tracing.enabled | ternary "1" "0" | quote }}
             - name: OTEL_SERVICE_NAME
               value: "Scheduler"
             - name: OTEL_TRACES_EXPORTER

@@ -38,3 +38,4 @@ class ConfigKey(Enum):
     ACTIVE_JOBS_PER_USER = "gateway.limits.active_jobs_per_user"
     RUNNING_JOBS_PER_USER = "scheduler.limits.running_jobs_per_user"
     PROGRAM_TIMEOUT_HOURS = "scheduler.program_timeout_hours"
+    TRACING_ENABLED = "tracing.enabled"
