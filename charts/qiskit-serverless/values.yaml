@@ -107,6 +107,12 @@ gateway:
       name: ""
       secretRef: ""
       secretStoreName: qiskit-serverless
+    kafkaInChe:
+      # Kafka instance in the in-che region. Same decoupling as above.
+      createExternalSecret: false
+      name: ""
+      secretRef: ""
+      secretStoreName: qiskit-serverless
     ibmCloudFidApiKey:
       name: ""
       secretRef: ""

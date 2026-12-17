@@ -91,7 +91,7 @@ Event Streams is an IBM Cloud service for publishing function usage events to re
 
 **Event Streams Secrets**
 
-The main region uses the `kafka-credentials` secret with keys `bootstrap_servers` and `api_key`. Additional regions use suffixed secrets: `kafka-credentials-eu-de`, `kafka-credentials-ap-sg`, etc. Each regional secret requires the same keys.
+The main region uses the `kafka-credentials` secret with keys `bootstrap_servers` and `api_key`. Additional regions use suffixed secrets: `kafka-credentials-eu-de`, `kafka-credentials-in-che`, `kafka-credentials-ap-sg`, etc. Each regional secret requires the same keys.
 
 ```bash
 # Default region (required if eventStreams.enabled is true)
