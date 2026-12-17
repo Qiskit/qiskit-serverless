@@ -1,0 +1,10 @@
+---
+prelude: >
+    ``qiskit_serverless v0.39.1`` separates the per-user limit on running Fleets jobs from
+    the limit on submitted jobs: a user can now queue more Fleets jobs than they can run at
+    once, capped by the new ``scheduler.limits.running_jobs_per_user`` Config (5 by default),
+    while ``gateway.limits.active_jobs_per_user`` keeps capping submissions as before. This
+    release also fixes two bugs: the client-side runtime quota pre-flight now checks
+    resource units instead of a seconds field that plans no longer bill by, and a Fleets
+    custom function that starts its own local Ray process no longer fails with an
+    authentication error.
