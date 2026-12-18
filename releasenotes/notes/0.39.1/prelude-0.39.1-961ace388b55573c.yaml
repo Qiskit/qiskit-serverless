@@ -1,0 +1,6 @@
+---
+prelude: >
+    ``qiskit_serverless v0.39.1`` separates the per-user limit on running Fleets jobs from
+    the limit on submitted jobs, so a user can queue more jobs than can run at once instead
+    of being refused. It also fixes the runtime quota pre-flight check and a Ray
+    authentication error in Fleets custom functions that start their own local Ray process.

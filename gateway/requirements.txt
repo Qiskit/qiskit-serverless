@@ -22,6 +22,8 @@ drf-yasg>=1.21.18, <2
 sqlparse>=0.6.1, <1
 qiskit>=2.6.3, <3
 qiskit-ibm-runtime>=0.52.1, <0.53.0
+# samplomatic is a transitive dependency of qiskit-ibm-runtime that it does not pin.
+samplomatic>=0.22.0
 tzdata>=2026.6
 django-cors-headers>=4.9.0, <5
 whitenoise>=6.12.0, <7

@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    The fleet-node image now sets ``RAY_AUTH_MODE=disabled``, matching the
+    gateway and ray-node images. Without it, a Fleets custom function that
+    called ``ray.init()`` itself failed with
+    ``ray.exceptions.AuthenticationError`` on Ray 2.61 and later. A custom
+    Fleets image that bundles its own Ray must still set this itself.
