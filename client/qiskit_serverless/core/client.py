@@ -101,6 +101,14 @@ class BaseClient(JobService, RunService, JsonSerializable, ABC):
     def jobs(self, function: Optional[QiskitFunction] = None, **kwargs) -> List[Job]:
         """Return list of jobs.
 
+        Args:
+            function (QiskitFunction, optional): Filter jobs by the function that created them.
+            limit (int, optional): Maximum number of jobs to return. Defaults to 10.
+            offset (int, optional): Number of jobs to skip. Defaults to 0.
+            status (str, optional): Filter by job status.
+            created_after (str, optional): Filter jobs created after this timestamp.
+            **kwargs: Additional query parameters.
+
         Returns:
             list of jobs.
         """
@@ -137,6 +145,14 @@ class BaseClient(JobService, RunService, JsonSerializable, ABC):
         # pylint: disable=duplicate-code
         """Return list of jobs.
 
+        Args:
+            function (QiskitFunction, optional): Filter jobs by the function that created them.
+            limit (int, optional): Maximum number of jobs to return. Defaults to 10.
+            offset (int, optional): Number of jobs to skip. Defaults to 0.
+            status (str, optional): Filter by job status.
+            created_after (str, optional): Filter jobs created after this timestamp.
+            **kwargs: Additional query parameters.
+
         Returns:
             list of jobs.
         """
@@ -162,6 +178,7 @@ class BaseClient(JobService, RunService, JsonSerializable, ABC):
 
         Args:
             provider: if given, only functions belonging to this provider are returned.
+            **kwargs: Additional query parameters forwarded to the programs endpoint.
         """
 
     @abstractmethod
@@ -183,6 +200,7 @@ class BaseClient(JobService, RunService, JsonSerializable, ABC):
 
         Args:
             provider: if given, only functions belonging to this provider are returned.
+            **kwargs: Additional query parameters forwarded to the programs endpoint.
         """
         warnings.warn(
             "`list` method has been deprecated. "

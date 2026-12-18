@@ -825,6 +825,7 @@ class ServerlessClient(BaseClient):  # pylint: disable=too-many-public-methods
         Args:
             provider: if given, only functions belonging to this provider are returned,
                 e.g. ``functions(provider="q-ctrl")``.
+            **kwargs: Additional query parameters forwarded to the programs endpoint.
         """
         params = dict(kwargs)
         if provider:
