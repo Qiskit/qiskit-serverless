@@ -16,6 +16,9 @@ from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from core.clients.iam_token_provider import get_iam_token_provider
 from core.config_key import ConfigKey
@@ -24,6 +27,16 @@ from core.ibm_cloud import clear_cos_clients
 
 from tests.fake_cos import FakeCOS
 from tests.utils import TestUtils
+
+
+@pytest.fixture
+def spans():
+    """Record the spans the code under test starts, which the no-op provider of the tests would discard."""
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    with patch("opentelemetry.trace.get_tracer", provider.get_tracer):
+        yield exporter
 
 
 @pytest.fixture

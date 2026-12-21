@@ -734,6 +734,12 @@ DYNAMIC_CONFIG_DEFAULTS = {
         "started running. The default comes from the PROGRAM_TIMEOUT env var; set it here to override that "
         "without a redeploy.",
     },
+    "tracing.enabled": {
+        "default": "false",
+        "type": "boolean",
+        "description": "Export OpenTelemetry traces from the gateway and the scheduler to the collector at "
+        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT. Takes effect without a restart, within the config cache TTL.",
+    },
 }
 
 # Fleets / Code Engine credentials

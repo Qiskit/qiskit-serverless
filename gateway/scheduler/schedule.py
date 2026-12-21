@@ -154,11 +154,15 @@ class FleetsJobSubmitter:
         start = time.monotonic()
         tracer = trace.get_tracer("scheduler.tracer")
         with observe_operation(FLEET_SUBMIT), tracer.start_as_current_span("scheduler.submit", context=ctx) as span:
+            span.set_attribute("job.id", str(job.id))
+            if job.ce_region:
+                span.set_attribute("job.region", job.ce_region)
 
             runner = get_runner(job)
             try:
                 # Fleets runner set only fleet_id
                 runner.submit()
+                span.set_attribute("job.fleet_id", job.fleet_id)
                 # a completed submit proves both dependencies answered
                 cos.record_success()
                 code_engine.record_success()

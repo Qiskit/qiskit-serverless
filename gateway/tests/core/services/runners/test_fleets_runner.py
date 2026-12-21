@@ -1630,3 +1630,26 @@ class TestExecutionProject:
         with patch.object(runner, "connect") as connect:
             assert runner.free_resources() is False
         connect.assert_not_called()
+
+
+def test_submit_traces_the_cos_upload_and_the_fleet_creation(spans):
+    runner, _ = _make_submit_runner()
+
+    with _patch_settings():
+        runner.submit()
+
+    assert [span.name for span in spans.get_finished_spans()] == ["fleets.upload_to_cos", "fleets.create_fleet"]
+
+
+def test_submit_marks_the_step_that_failed_on_its_span(spans):
+    runner, mock_handler = _make_submit_runner()
+    mock_handler.submit_job.side_effect = ApiException(status=400, reason="Bad Request")
+
+    with _patch_settings(), pytest.raises(RunnerError):
+        runner.submit()
+
+    upload, create = spans.get_finished_spans()
+    assert upload.status.is_ok
+    assert create.name == "fleets.create_fleet"
+    assert not create.status.is_ok
+    assert create.events[0].attributes["exception.type"].endswith(".RunnerError")
