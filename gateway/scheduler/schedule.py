@@ -1,6 +1,7 @@
 """Scheduling related functions."""
 
 import logging
+import threading
 import time
 from typing import List
 from datetime import datetime, timedelta
@@ -32,9 +33,10 @@ from scheduler.tasks.circuit_breaker import CircuitBreaker
 User: Model = get_user_model()
 logger = logging.getLogger("scheduler.schedule")
 
-# Jobs whose cancel was refused, so first_cancel_refusal reports each one once.
+# Jobs whose cancel was refused, so first_cancel_refusal reports each one once. Emptied when full.
 _REFUSED_CANCEL_WARNED: set[str] = set()
 _REFUSED_CANCEL_LIMIT = 10_000
+_refused_cancel_lock = threading.Lock()
 
 
 def execute_ray_job(job: Job) -> Job:
@@ -78,12 +80,20 @@ class RegionBreakers:
 
     def __init__(self) -> None:
         self.breakers: dict[str | None, CircuitBreaker] = {}
+        # two threads asking for a new region at once must get the same breaker
+        self._lock = threading.Lock()
 
     def get_breaker(self, region: str | None) -> CircuitBreaker:
         """The circuit breaker for this region (null included), built the first time it is asked for."""
-        if region not in self.breakers:
-            self.breakers[region] = build_fleets_circuit_breaker()
-        return self.breakers[region]
+        with self._lock:
+            if region not in self.breakers:
+                self.breakers[region] = build_fleets_circuit_breaker()
+            return self.breakers[region]
+
+    def snapshot(self) -> list[tuple[str | None, CircuitBreaker]]:
+        """A copy of the breakers built so far, safe to loop over while another thread adds a region."""
+        with self._lock:
+            return list(self.breakers.items())
 
     def paused(self, region: str | None) -> bool:
         """Whether the breaker of this region is open."""
@@ -91,7 +101,7 @@ class RegionBreakers:
 
     def paused_regions(self) -> list[str | None]:
         """The regions whose breaker is open right now, out of the ones asked for so far."""
-        return [region for region, breaker in self.breakers.items() if breaker.is_open]
+        return [region for region, breaker in self.snapshot() if breaker.is_open]
 
 
 class FleetsBreakers:
@@ -293,7 +303,8 @@ class FleetsJobCanceller:
             breaker.record_success()
             raise
         breaker.record_success()
-        _REFUSED_CANCEL_WARNED.discard(str(job.id))
+        with _refused_cancel_lock:
+            _REFUSED_CANCEL_WARNED.discard(str(job.id))
         return written == Job.STOPPING
 
 
@@ -337,12 +348,13 @@ def first_cancel_refusal(job: Job) -> bool:
     Both scheduler callers ask again every tick for as long as the job is active, so they report the
     first refusal and drop to debug after it.
     """
-    if str(job.id) in _REFUSED_CANCEL_WARNED:
-        return False
-    if len(_REFUSED_CANCEL_WARNED) >= _REFUSED_CANCEL_LIMIT:
-        _REFUSED_CANCEL_WARNED.clear()
-    _REFUSED_CANCEL_WARNED.add(str(job.id))
-    return True
+    with _refused_cancel_lock:
+        if str(job.id) in _REFUSED_CANCEL_WARNED:
+            return False
+        if len(_REFUSED_CANCEL_WARNED) >= _REFUSED_CANCEL_LIMIT:
+            _REFUSED_CANCEL_WARNED.clear()
+        _REFUSED_CANCEL_WARNED.add(str(job.id))
+        return True
 
 
 def get_jobs_to_schedule_fair_share(
