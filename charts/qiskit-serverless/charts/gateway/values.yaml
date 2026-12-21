@@ -185,6 +185,11 @@ secrets:
     name: ""
     secretRef: ""
     secretStoreName: qiskit-serverless
+  kafkaInChe:
+    createExternalSecret: false
+    name: ""
+    secretRef: ""
+    secretStoreName: qiskit-serverless
   ibmCloudFidApiKey:
     name: ""
     secretRef: ""

@@ -658,6 +658,18 @@ spec:
                   name: {{ .Values.secrets.kafkaEuDe.name }}
                   key: api_key
             {{- end }}
+            {{- if .Values.secrets.kafkaInChe.createExternalSecret }}
+            - name: EVENT_STREAMS_BOOTSTRAP_SERVERS_IN_CHE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.kafkaInChe.name }}
+                  key: bootstrap_servers
+            - name: EVENT_STREAMS_API_KEY_IN_CHE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.kafkaInChe.name }}
+                  key: api_key
+            {{- end }}
             {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
