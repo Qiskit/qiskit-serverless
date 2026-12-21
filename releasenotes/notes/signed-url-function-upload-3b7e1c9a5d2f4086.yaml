@@ -1,0 +1,16 @@
+---
+features:
+  - |
+    A custom Fleets function can now be uploaded with its tar going
+    straight to COS, and not through the gateway.
+    ``POST /api/v1/programs/upload/start`` takes the ``title`` and the
+    ``size`` of the tar, and returns a presigned ``url`` to ``PUT`` it to.
+    The URL signs the declared size, and ``start`` refuses a tar over 50 MB
+    with a ``413``. After the ``PUT``,
+    ``POST /api/v1/programs/upload/finish`` takes the same fields as
+    ``/api/v1/programs/upload/`` without the file, plus the ``size``. It
+    checks that the tar is in COS with that size and has the entrypoint,
+    downloads it, and saves the function with the tar stored by the gateway,
+    exactly as ``/api/v1/programs/upload/`` does. A provider function keeps
+    uploading its image with ``/api/v1/programs/upload/``, and so does a
+    Ray function.
