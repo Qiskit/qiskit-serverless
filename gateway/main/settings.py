@@ -296,13 +296,18 @@ W3ID_SSO_BASE_URL = os.environ.get("W3ID_SSO_BASE_URL", "https://test.login.w3.i
 
 INSTALLED_APPS.append("mozilla_django_oidc")
 
-# Django session/admin login backends. ModelBackend keeps the classic
-# username/password login working; the OIDC backend only activates on the SSO
-# callback, so it is harmless when no client id is configured.
-AUTHENTICATION_BACKENDS = [
-    "api.authentication_oidc.W3IDSSOAuthenticationBackend",
-    "django.contrib.auth.backends.ModelBackend",
-]
+# Django session/admin login backends. The OIDC backend only activates on the SSO
+# callback, so it is harmless when SSO is not configured. It inherits from
+# ModelBackend, so permissions still resolve without the classic backend. When SSO
+# is fully configured (client id and secret) ModelBackend is left out, so no
+# username/password ever authenticates; otherwise it keeps the classic login working.
+if W3ID_SSO_CLIENT_ID and W3ID_SSO_CLIENT_SECRET:
+    AUTHENTICATION_BACKENDS = ["api.authentication_oidc.W3IDSSOAuthenticationBackend"]
+else:
+    AUTHENTICATION_BACKENDS = [
+        "api.authentication_oidc.W3IDSSOAuthenticationBackend",
+        "django.contrib.auth.backends.ModelBackend",
+    ]
 
 OIDC_RP_CLIENT_ID = W3ID_SSO_CLIENT_ID
 OIDC_RP_CLIENT_SECRET = W3ID_SSO_CLIENT_SECRET
