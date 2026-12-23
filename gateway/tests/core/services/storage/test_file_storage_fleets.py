@@ -162,7 +162,8 @@ class TestFileStorageFleets:
         mock_cos.list_keys.assert_called_once_with(bucket_name="user-bucket", prefix=f"{base}/wheels/")
 
     def test_get_public_files_root_excludes_subdirectory_contents(self, function):
-        """The root listing is non-recursive: files inside wheels/ are not returned at the root."""
+        """The root listing is non-recursive: wheels/ shows up as a directory marker, but
+        files inside it are not returned at the root."""
         storage = FileStorageFleets("alice", function)
         base = "users/alice/custom_functions/my-program/data"
         mock_cos = MagicMock()
@@ -174,7 +175,7 @@ class TestFileStorageFleets:
         with patch(_COS_MODULE, return_value=mock_cos):
             result = storage.get_public_files()
 
-        assert result == ["file1.txt"]
+        assert sorted(result) == ["file1.txt", "wheels/"]
 
     def test_get_public_files_hides_injected_wrapper(self, function):
         """The gateway-injected wrapper script is not shown in the file listing."""

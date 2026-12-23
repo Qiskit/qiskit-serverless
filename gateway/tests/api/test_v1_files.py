@@ -76,7 +76,7 @@ class TestFilesApi:
             format="json",
         )
         assert response.status_code == status.HTTP_200_OK
-        assert response.data == {"results": ["artifact_2.tar"]}
+        assert sorted(response.data["results"]) == ["artifact_2.tar", "default/"]
 
     def test_files_list_from_user_without_access_to_function(self):
         """Tests files list with working dir as user where the user has no access to the function"""

@@ -76,14 +76,33 @@ def test_public_storage_sub_path_round_trip(tmp_path, settings, function_without
     assert os.path.exists(path)
     assert path == f"{tmp_path}/user1/wheels/mypkg-1.0-py3-none-any.whl"
 
-    # Listing the sub-directory shows the wheel; the root listing does not (non-recursive).
+    # Listing the sub-directory shows the wheel; the root listing shows "wheels/" instead,
+    # without expanding it (non-recursive).
     assert storage.get_public_files(sub_path="wheels") == ["mypkg-1.0-py3-none-any.whl"]
-    assert storage.get_public_files() == []
+    assert storage.get_public_files() == ["wheels/"]
 
     # Remove from the sub-directory.
     assert storage.remove_public_file("mypkg-1.0-py3-none-any.whl", sub_path="wheels")
     assert not os.path.exists(path)
     assert storage.get_public_files(sub_path="wheels") == []
+
+
+def test_public_storage_lists_files_and_directories_one_level_deep(tmp_path, settings, function_without_provider):
+    """A listing mixes file names with directory names (suffixed "/"), and never recurses."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    storage: FileStorageRay = get_file_storage(username="user1", function=function_without_provider)
+
+    storage.upload_public_file(SimpleUploadedFile("root.txt", b"root file"))
+    storage.upload_public_file(SimpleUploadedFile("mypkg-1.0-py3-none-any.whl", b"wheel"), sub_path="wheels")
+    storage.upload_public_file(SimpleUploadedFile("deep.txt", b"nested"), sub_path="moo_qaoa/job123")
+
+    root_listing = storage.get_public_files()
+    assert sorted(root_listing) == ["moo_qaoa/", "root.txt", "wheels/"]
+
+    # "moo_qaoa/" shows up as a directory at the root; its own sub-directory "job123" is not
+    # expanded or otherwise visible until "moo_qaoa" is listed directly.
+    nested_listing = storage.get_public_files(sub_path="moo_qaoa")
+    assert nested_listing == ["job123/"]
 
 
 def test_public_storage_sub_path_cannot_escape(tmp_path, settings, function_without_provider):
