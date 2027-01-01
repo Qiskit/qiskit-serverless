@@ -25,7 +25,6 @@ from core.config_key import ConfigKey
 from core.domain.business_models import BusinessModel
 from core.domain.crn import region_crn_regex
 from core.domain.function_sizes import VALID_SIZES as FUNCTION_SIZE_VALID_SIZES
-from core.domain.subsidized_license_mapping import licensed_job_from_db
 from core.model_managers.code_engine_projects import CodeEngineProjectQuerySet
 from core.model_managers.compute_profiles import ComputeProfileQuerySet
 from core.model_managers.function_sizes import FunctionSizeQuerySet
@@ -881,11 +880,6 @@ class Job(models.Model):
                 name="job_fleet_undeleted_idx",
             ),
         ]
-
-    @classmethod
-    def from_db(cls, db, field_names, values):
-        """Read a job row, translating the old business model name (temporary)."""
-        return licensed_job_from_db(super().from_db(db, field_names, values), field_names)
 
     def __str__(self):
         return f"<Job {self.id} | {self.status}>"

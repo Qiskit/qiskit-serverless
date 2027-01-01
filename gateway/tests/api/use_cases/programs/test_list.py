@@ -85,13 +85,13 @@ class TestListFunctionsUseCase:
                 FunctionAccessEntry(
                     provider_name="provider-a",
                     function_title="fn-a",
-                    business_model=BusinessModel.SUBSIDIZED,
+                    business_model=BusinessModel.LICENSED,
                     permissions={PLATFORM_PERMISSION_READ},
                 ),
                 FunctionAccessEntry(
                     provider_name="provider-b",
                     function_title="fn-b",
-                    business_model=BusinessModel.SUBSIDIZED,
+                    business_model=BusinessModel.LICENSED,
                     permissions={PLATFORM_PERMISSION_READ},
                 ),
             ],
@@ -122,7 +122,7 @@ class TestListFunctionsUseCase:
                     provider_name="my-provider",
                     function_title=f"fn-{index}",
                     permissions={PLATFORM_PERMISSION_READ},
-                    business_model=BusinessModel.SUBSIDIZED,
+                    business_model=BusinessModel.LICENSED,
                 )
                 for index in range(3)
             ],

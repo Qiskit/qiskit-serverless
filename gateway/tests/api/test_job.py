@@ -1058,17 +1058,6 @@ class TestRetrieveJob:
         assert response.data["compute_profile"]["compute_profile_id"] == "one-query-profile"
         assert len(captured) == 1
 
-    def test_old_subsidized_job_is_retrieved_as_licensed(self, authorize):
-        """A job stored with the old SUBSIDIZED name is reported to the client as LICENSED."""
-        job_id = "8317718f-5c0d-4fb6-9947-72e480b8a348"
-        Job.objects.filter(pk=job_id).update(business_model=BusinessModel.SUBSIDIZED)
-        client = authorize("test_user")
-
-        response = client.get(reverse("v1:retrieve", args=[job_id]) + "?with_result=false", format="json")
-
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data.get("business_model") == BusinessModel.LICENSED
-
     def test_author_retrieves_inline_result(self, authorize):
         """Author retrieves a job whose result is stored inline in the DB."""
         client = authorize("test_user")
