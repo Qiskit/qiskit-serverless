@@ -78,7 +78,7 @@ class InstancesServer:
         provider: str,
         function: str,
         permissions: list,
-        business_model: str = "subsidized",
+        business_model: str = "licensed",
     ) -> "InstancesServer":
         """Grant permissions to a function. Replaces any existing entry for provider+function."""
         element = self._element()

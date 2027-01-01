@@ -33,7 +33,6 @@ def test_returns_function_from_200_response(instances_server):
     assert entry is not None
     assert entry.provider_name == "ibm"
     assert entry.function_title == "sampler"
-    # The Runtime API still answers "subsidized": we store it as its new name, LICENSED
     assert entry.business_model == "LICENSED"
     assert PLATFORM_PERMISSION_RUN in entry.permissions
 

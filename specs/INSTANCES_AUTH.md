@@ -54,7 +54,7 @@ Represents a single function that the user's instance can access. Contains:
 - `permissions`: the set of allowed actions (`PLATFORM_PERMISSION_*` strings)
 - `business_model`: how jobs will be billed when the function is run (`TRIAL`, `LICENSED`, or `CONSUMPTION`)
 
-The `business_model` field is validated against the allowed values at construction time. `SUBSIDIZED` is the old name of `LICENSED`: the Runtime API may still send it, and it is turned into `LICENSED` on the spot, so no new job is stored with the old name. It is only meaningful when `PLATFORM_PERMISSION_RUN` is present in `permissions`.
+The `business_model` field is validated against the allowed values at construction time. It is only meaningful when `PLATFORM_PERMISSION_RUN` is present in `permissions`.
 
 ### `FunctionAccessResult`
 
@@ -327,7 +327,7 @@ A `200` returns one element per requested CRN, in the order requested:
   "instance_entitlements": [
     {
       "instance_crn": "crn:...:inst1::",
-      "functions": [{"provider": "ibm", "name": "sampler", "business_model": "subsidized", "permissions": []}],
+      "functions": [{"provider": "ibm", "name": "sampler", "business_model": "licensed", "permissions": []}],
       "custom_functions": {"permissions": []}
     },
     {"instance_crn": "crn:...:inst2::"},
